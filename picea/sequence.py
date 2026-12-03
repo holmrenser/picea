@@ -4,6 +4,7 @@ import uuid
 from abc import ABCMeta, abstractmethod
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
+from functools import partial
 from itertools import chain
 from subprocess import PIPE, Popen
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple, TypeVar, Union
@@ -13,7 +14,7 @@ from warnings import warn
 import numpy as np
 import numpy.typing as npt
 
-from .dag import DAGElement, DirectedAcyclicGraph
+from .dag import AttributedElement, DirectedAcyclicGraph, attribute_shortcut
 
 SequenceType = TypeVar("SequenceType")  # Used for multiple dispatch
 
@@ -347,32 +348,16 @@ def format_gtf_attribute_string(attributes: Dict[str, Iterable[Union[int, str, f
 
 
 def format_gff_attribute_string(attributes: Dict[str, Iterable[Union[int, str, float]]]) -> str:
-    """Format attributes as a GFF3 column 9 string (``key=value;``). Predefined GFF3 attributes are capitalized, and
-    ``ID`` and ``Parent`` are written first.
+    """Format attributes as a GFF3 column 9 string (``key=value;``). ``ID`` and ``Parent`` are written first.
 
     Args:
-        attributes (Dict[str, Iterable[Union[int, str, float]]]): Attribute names and values, must contain ``ID``
+        attributes (Dict[str, Iterable[Union[int, str, float]]]): Attribute names and values
 
     Returns:
         str: GFF3 attribute string
     """
-    partially_formatted = {
-        (key.capitalize() if key in SequenceInterval._predefined_gff3_attributes else key): encode_attribute_value(
-            value
-        )
-        for key, value in attributes.items()
-    }
-    partially_formatted["ID"] = partially_formatted.pop("Id")
-
-    def sort_key(key):
-        if key == "ID":
-            return 0
-        elif key == "Parent":
-            return 1
-        else:
-            return 2
-
-    return ";".join(f"{key}={partially_formatted[key]}" for key in sorted(partially_formatted.keys(), key=sort_key))
+    names = sorted(attributes, key=lambda name: {"ID": 0, "Parent": 1}.get(name, 2))
+    return ";".join(f"{quote_gff3(name)}={encode_attribute_value(attributes[name])}" for name in names) or "."
 
 
 def unquote_gff3(attribute_value: str) -> str:
@@ -431,50 +416,75 @@ def parse_gtf_attribute_string(gtf_attribute_string: str) -> Dict[str, List[str]
     return attributes
 
 
+class FileProblems:
+    """Collects problems in a file, to warn once per kind of problem"""
+
+    def __init__(self) -> None:
+        self._lines: Dict[str, List[Optional[int]]] = defaultdict(list)
+
+    def add(self, kind: str, line_number: Optional[int] = None) -> None:
+        """Add a problem
+
+        Args:
+            kind (str): Description of the problem
+            line_number (Optional[int]): Line number (0-based)
+        """
+        self._lines[kind].append(line_number)
+
+    def warn(self, n_lines: int = 5) -> None:
+        """Warn about all problems
+
+        Args:
+            n_lines (int): Number of line numbers to mention
+        """
+        for kind, line_numbers in self._lines.items():
+            numbers = [str(number + 1) for number in line_numbers[:n_lines] if number is not None]
+            where = f" (line {', '.join(numbers)}{', ...' if len(line_numbers) > n_lines else ''})" if numbers else ""
+            warn(f"{kind}: {len(line_numbers)} time(s){where}", stacklevel=3)
+
+
 def parse_gff_attribute_string(
-    gff_attribute_string: str, case_sensitive_attribute_keys: bool = False
+    gff_attribute_string: str, problems: Optional[FileProblems] = None, line_number: Optional[int] = None
 ) -> Dict[str, List[str]]:
     """Parse a GFF3 column 9 string (``key=value;``) into a dictionary.
 
-    Keys are lowercased (except ``ID``), and keys that collide with the eight fixed GFF3 columns get an underscore
-    prefix. Values are split on commas and percent-decoded, so every value is a list. See "Column 9: Attributes" in
+    Names are case sensitive. Values are split on commas, so every value is a list. Names and values are
+    percent-decoded. See "Column 9: Attributes" in
     https://github.com/The-Sequence-Ontology/Specifications/blob/master/gff3.md
+
+    Examples:
+        >>> dict(parse_gff_attribute_string('ID=g1;geneID=x;Note=a%2Cb,c'))
+        {'ID': ['g1'], 'geneID': ['x'], 'Note': ['a,b', 'c']}
 
     Args:
         gff_attribute_string (str): GFF3 attribute string
-        case_sensitive_attribute_keys (bool): Currently unused
+        problems (Optional[FileProblems]): Collects problems. Problems are immediately warned about when not given.
+        line_number (Optional[int]): Line number, used to describe problems
 
     Returns:
         Dict[str, List[str]]: Attribute names and values
     """
-    attributes = defaultdict(list)
+    attributes = dict()
     if gff_attribute_string.strip() == ".":
         return attributes
-    for string_part in gff_attribute_string.split(";"):
-        if not string_part:
+    found = problems if problems is not None else FileProblems()
+    for fragment in gff_attribute_string.split(";"):
+        if not fragment.strip():
             continue
-        try:
-            key, value = string_part.split("=", maxsplit=1)
-        except Exception as e:
-            print(gff_attribute_string, string_part)
-            raise Exception(
-                f"{e}. Offending string part: {string_part}. " f"Offending attribute string: {gff_attribute_string}"
-            ) from e
-        # The gff spec lists the predefined attribute fields as starting with
-        # a capital letter, but we process in lowercase so we don't miss
-        # anything from poorly formatted files. When writing to gff we convert
-        # back to a capital
-        # EXCEPT FOR THE ID ATTRIBUTE, since lowercase id is reserved in python
-        if key != "ID":
-            key = key.lower()
-        # First eight columns have predefined names which can collide with what
-        # is in the 9th column. Solution is to prefix collisions in the 9th
-        # column with underscore. E.g. 'score' becomes '_score' because 'score'
-        # is the predefined name of the 6th column
-        if key in SequenceInterval._fixed_gff3_fields:
-            key = f"_{key}"
-        for value_part in decode_attribute_value(value):
-            attributes[key].append(value_part)
+        name, separator, value = fragment.lstrip().partition("=")
+        name = unquote_gff3(name)
+        if not separator or not name:
+            found.add("Dropped GFF attribute without name or value, the file will not round-trip", line_number)
+            continue
+        if name in attributes:
+            found.add("Merged repeated GFF attribute, the file will not round-trip", line_number)
+        attributes.setdefault(name, []).extend(decode_attribute_value(value))
+    for name in attributes:
+        for reserved in ("ID", "Parent"):
+            if name != reserved and name.lower() == reserved.lower() and reserved not in attributes:
+                found.add(f'GFF attribute "{name}" is not "{reserved}": names are case sensitive', line_number)
+    if problems is None:
+        found.warn()
     return attributes
 
 
@@ -587,7 +597,7 @@ class SequenceAnnotation(DirectedAcyclicGraph):
             intervals.append(SequenceInterval.from_gtf_line(gtf_line=line, line_number=line_number))
 
         def first_value(interval: "SequenceInterval", key: str) -> Optional[str]:
-            values = interval.__dict__.get(key)
+            values = interval._attributes.get(key)
             return values[0] if values else None
 
         # GTF lines have no IDs: genes and transcripts are identified by their gene_id and transcript_id attributes,
@@ -621,7 +631,7 @@ class SequenceAnnotation(DirectedAcyclicGraph):
             else:
                 if gene_id not in gene_ids and gene_id not in new_genes:
                     new_genes[gene_id] = SequenceInterval._spanning_interval(
-                        interval, ID=gene_id, interval_type="gene", parent=None, gene_id=[gene_id]
+                        interval, ID=gene_id, interval_type="gene", parent=None, attributes=dict(gene_id=gene_id)
                     )
                     ordered_intervals.append(new_genes[gene_id])
                 if transcript_id and transcript_id not in transcript_ids and transcript_id not in new_transcripts:
@@ -630,8 +640,7 @@ class SequenceAnnotation(DirectedAcyclicGraph):
                         ID=transcript_id,
                         interval_type="mRNA",
                         parent=[gene_id],
-                        gene_id=[gene_id],
-                        transcript_id=[transcript_id],
+                        attributes=dict(gene_id=gene_id, transcript_id=transcript_id),
                     )
                     ordered_intervals.append(new_transcripts[transcript_id])
                 parent_id = transcript_id or gene_id
@@ -695,6 +704,7 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         if filename:
             with open(filename) as filehandle:
                 string = filehandle.read()
+        problems = FileProblems()
         for line_number, line in enumerate(string.split("\n")):
             line = line.strip()
             if not line:
@@ -708,9 +718,14 @@ class SequenceAnnotation(DirectedAcyclicGraph):
             else:
                 header = False
 
-            interval = SequenceInterval.from_gff_line(gff_line=line, line_number=line_number)
+            interval = SequenceInterval.from_gff_line(
+                gff_line=line,
+                line_number=line_number,
+                attribute_parser=partial(parse_gff_attribute_string, problems=problems, line_number=line_number),
+            )
             interval._container = sequence_annotation
             sequence_annotation[interval.ID] = interval
+        problems.warn()
 
         if link_parents:
             sequence_annotation._link_parents()
@@ -782,14 +797,15 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         return json.dumps(interval_dicts, indent=indent)
 
 
-class SequenceInterval(DAGElement):
+class SequenceInterval(AttributedElement):
     """Single annotated interval on a sequence, such as a gene, mRNA, exon or CDS. Corresponds to one line in a
     GFF3 or GTF file.
 
     The eight fixed GFF3 columns are stored as attributes (``seqid``, ``source``, ``interval_type``, ``start``,
-    ``end``, ``score``, ``strand``, ``phase``). Column 9 attributes are stored as additional attributes with
-    lowercase keys (except ``ID``) and list values, and can also be accessed by key (``interval["name"]``).
-    Predefined GFF3 attributes that are not set are ``None``.
+    ``end``, ``score``, ``strand``, ``phase``). Column 9 attributes are accessed by their exact name and have list
+    values: ``interval["geneID"]``, or ``interval.attributes`` for all attributes. Predefined GFF3 attributes are also
+    available in lowercase (``interval.name`` for ``Name``), and are ``None`` when missing. The ``ID`` and ``Parent``
+    attributes are read-only.
 
     Examples:
         >>> interval = SequenceInterval.from_gff_line("ctg1\\t.\\tgene\\t1000\\t9000\\t.\\t+\\t.\\tID=gene1;Name=EDEN")
@@ -797,6 +813,9 @@ class SequenceInterval(DAGElement):
         ('gene', 1000, 9000, '+')
         >>> interval.name
         ['EDEN']
+        >>> interval["geneID"] = "x"
+        >>> interval.attributes
+        {'ID': ('gene1',), 'Name': ['EDEN'], 'geneID': ['x']}
 
     Args:
         ID (Optional[str]): Unique identifier
@@ -810,23 +829,11 @@ class SequenceInterval(DAGElement):
         phase (Optional[str]): Phase of CDS intervals: ``0``, ``1``, ``2`` or ``.``
         children (Optional[List[str]]): IDs of child intervals
         container (Optional[SequenceAnnotation]): Annotation the interval belongs to
-        **kwargs: Additional attributes. ``parent`` is the list of parent interval IDs.
+        parent (Optional[Union[List[str], str]]): IDs of parent intervals
+        attributes (Optional[Mapping[str, Any]]): Column 9 attributes, other than ``ID`` and ``Parent``
     """
 
-    _predefined_gff3_attributes = (
-        "ID",
-        "name",
-        "alias",
-        "parent",
-        "target",
-        "gap",
-        "derives_from",
-        "note",
-        "dbxref",
-        "ontology_term",
-        "is_circular",
-    )
-    _fixed_gff3_fields = (
+    _fields = (
         "seqid",
         "source",
         "interval_type",
@@ -836,7 +843,18 @@ class SequenceInterval(DAGElement):
         "strand",
         "phase",
     )
+    _read_only_attributes = ("ID", "Parent")
     _gtf_interval_types = dict(mRNA="transcript")
+
+    name = attribute_shortcut("Name")
+    alias = attribute_shortcut("Alias")
+    target = attribute_shortcut("Target")
+    gap = attribute_shortcut("Gap")
+    derives_from = attribute_shortcut("Derives_from")
+    note = attribute_shortcut("Note")
+    dbxref = attribute_shortcut("Dbxref")
+    ontology_term = attribute_shortcut("Ontology_term")
+    is_circular = attribute_shortcut("Is_circular")
 
     def __init__(
         self,
@@ -851,10 +869,11 @@ class SequenceInterval(DAGElement):
         phase: Optional[str] = None,
         children: Optional[List[str]] = None,
         container: Optional[SequenceAnnotation] = None,
-        **kwargs,
+        parent: Optional[Union[List[str], str]] = None,
+        attributes: Optional[Mapping[str, Any]] = None,
     ):
-        parents = kwargs.pop("parent", None)
-        super().__init__(ID=ID, children=children, container=container, parents=parents)
+        parents = [parent] if isinstance(parent, str) else parent
+        super().__init__(ID=ID, children=children, container=container, parents=parents, attributes=attributes)
 
         # Standard gff fields
         self.seqid = seqid
@@ -866,16 +885,8 @@ class SequenceInterval(DAGElement):
         self.strand = strand
         self.phase = phase
 
-        # Set attributes with predefined meanings in the gff spec to None
-        for attr in self._predefined_gff3_attributes:
-            # ID and parent are handled separately in DAG superclass
-            if attr in {"ID", "parent"}:
-                continue
-            self[attr] = kwargs.get(attr, None)
-
-        # Any additional attributes
-        for key, value in kwargs.items():
-            self[key] = value
+    def _graph_attributes(self) -> Dict[str, List[str]]:
+        return dict(ID=[] if self.ID is None else [self.ID], Parent=self._parents or [])
 
     def __repr__(self):
         return (
@@ -899,31 +910,9 @@ class SequenceInterval(DAGElement):
         self._parents = parent_ID
 
     @property
-    def gff_attributes(self) -> Dict[str, str]:
-        """Column 9 attributes as a dictionary, including ``ID`` and ``Parent``. Attributes that are ``None`` are left
-        out.
-        """
-        gff_attributes = {
-            attr: self[attr]  # dictionary comprehension
-            for attr in self.__dict__
-            if attr not in self._fixed_gff3_fields  # skip column 1-8 in gff3
-            and attr
-            not in (
-                "_parents",
-                "_children",
-                "_container",
-                "_ID",
-                "_original_ID",
-            )  # internal use only
-            and self[attr] is not None  # no empty attributes
-        }
-
-        # Add attributes handled by DAG
-        gff_attributes["ID"] = [self.ID]
-        if self._parents:
-            gff_attributes["Parent"] = self._parents
-
-        return gff_attributes
+    def gff_attributes(self) -> Dict[str, List[str]]:
+        """Column 9 attributes as a dictionary of lists, including ``ID`` and ``Parent``"""
+        return {name: list(values) for name, values in self.attributes.items()}
 
     @property
     def gtf_attributes(self) -> Dict[str, str]:
@@ -948,7 +937,12 @@ class SequenceInterval(DAGElement):
 
     @classmethod
     def _spanning_interval(
-        cls, child: "SequenceInterval", ID: str, interval_type: str, parent: Optional[List[str]], **attributes
+        cls,
+        child: "SequenceInterval",
+        ID: str,
+        interval_type: str,
+        parent: Optional[List[str]],
+        attributes: Mapping[str, Any],
     ) -> "SequenceInterval":
         """Create an interval (e.g. a gene) on the same sequence and strand as ``child``, starting with the span of
         ``child``"""
@@ -963,7 +957,7 @@ class SequenceInterval(DAGElement):
             strand=child.strand,
             phase=".",
             parent=parent,
-            **attributes,
+            attributes=attributes,
         )
 
     @classmethod
@@ -1074,6 +1068,7 @@ class SequenceInterval(DAGElement):
         attributes = attribute_parser(gff_parts[8])
 
         ID = attributes.pop("ID", [str(uuid.uuid4())])[0]
+        parent = attributes.pop("Parent", None)
 
         return cls(
             seqid=seqid,
@@ -1085,7 +1080,8 @@ class SequenceInterval(DAGElement):
             strand=strand,
             phase=phase,
             ID=ID,
-            **attributes,
+            parent=parent,
+            attributes=attributes,
         )
 
     def to_gff_line(self, trailing_newline: bool = False) -> str:
@@ -1128,10 +1124,8 @@ class SequenceInterval(DAGElement):
         """
         interval_dict = dict(interval_dict)
         attributes = dict(interval_dict.pop("attributes", dict()))
-        parent = attributes.pop("Parent", attributes.pop("parent", None))
-        if isinstance(parent, str):
-            parent = [parent]
-        return cls(**interval_dict, **attributes, parent=parent)
+        parent = attributes.pop("Parent", None)
+        return cls(**interval_dict, attributes=attributes, parent=parent)
 
     def to_dict(self, include_children: bool = False) -> Dict[str, Any]:
         """Dictionary with the eight fixed GFF3 fields, ``ID``, and an ``attributes`` dictionary with all other
@@ -1143,8 +1137,8 @@ class SequenceInterval(DAGElement):
         Returns:
             Dict[str, Any]: Interval dictionary
         """
-        attributes = dict(**self.gff_attributes)
-        attributes.pop("ID")
+        attributes = self.gff_attributes
+        attributes.pop("ID", None)
         interval_dict = dict(
             ID=self.ID,
             seqid=self.seqid,

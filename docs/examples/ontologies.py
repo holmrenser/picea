@@ -29,11 +29,11 @@ with urlopen(SO_URL) as response:
 len(so)
 
 # %% [markdown]
-# Terms are accessed by ID. OBO tags become attributes, with list values.
+# Terms are accessed by ID. OBO tags are accessed by name, with list values.
 
 # %%
 mrna = so["SO:0000234"]
-mrna.name, mrna["def"]
+mrna["name"], mrna["def"]
 
 # %% [markdown]
 # `parents` and `children` are **transitive**: they contain all ancestors and all descendants of a term.

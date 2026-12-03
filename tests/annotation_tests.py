@@ -150,7 +150,7 @@ class AnnotationBugfixTests(TestCase):
     def test_gff_decodes_any_percent_encoding(self):
         line = "ctg1\t.\tgene\t1\t9\t.\t+\t.\tID=g1;product=x%20y%2Fz"
         interval = SequenceInterval.from_gff_line(line)
-        self.assertEqual(interval.product, ["x y/z"])
+        self.assertEqual(interval["product"], ["x y/z"])
         self.assertEqual(interval.to_gff_line(), "ctg1\t.\tgene\t1\t9\t.\t+\t.\tID=g1;product=x y/z")
 
     def test_real_gff_round_trip(self):
@@ -173,7 +173,7 @@ class AnnotationBugfixTests(TestCase):
     def test_gtf_with_gene_and_transcript_lines(self):
         ann = SequenceAnnotation.from_gtf(string=self.full_gtf)
         self.assertEqual(len(ann), 4)
-        self.assertEqual(ann["g1"].gene_name, ["G1"])
+        self.assertEqual(ann["g1"]["gene_name"], ["G1"])
         self.assertEqual(ann["t1"].interval_type, "mRNA")
         self.assertEqual([child.ID for child in ann["t1"].children], ["t1.exon_0", "t1.exon_1"])
 
