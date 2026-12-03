@@ -14,7 +14,7 @@ from warnings import warn
 import numpy as np
 import numpy.typing as npt
 
-from .dag import AttributedElement, DirectedAcyclicGraph, attribute_shortcut
+from .dag import DAGElement, DirectedAcyclicGraph, attribute_shortcut
 
 SequenceType = TypeVar("SequenceType")  # Used for multiple dispatch
 
@@ -797,7 +797,7 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         return json.dumps(interval_dicts, indent=indent)
 
 
-class SequenceInterval(AttributedElement):
+class SequenceInterval(DAGElement):
     """Single annotated interval on a sequence, such as a gene, mRNA, exon or CDS. Corresponds to one line in a
     GFF3 or GTF file.
 

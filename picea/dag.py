@@ -7,122 +7,14 @@ from typing import Any, Callable, DefaultDict, Dict, Hashable, Iterable, Iterato
 from warnings import warn
 
 
-class DAGElement:
-    """Element in a :class:`DirectedAcyclicGraph`, intended to be used as base class. Elements refer to their
-    parents and children by ID, and keep a reference to the graph (container) they belong to.
-
-    Args:
-        ID (str): Unique identifier
-        container (DirectedAcyclicGraph): Graph the element belongs to
-        children (List[str], optional): IDs of child elements
-        parents (List[str], optional): IDs of parent elements
-    """
-
-    def __init__(
-        self,
-        ID: str,
-        container: "DirectedAcyclicGraph",
-        children: List[str] = None,
-        parents: List[str] = None,
-    ):
-        self._ID = ID
-        self._original_ID = ID
-        self._container = container
-        if children is None:
-            children = []
-        self._children = children
-        if parents is None:
-            parents = []
-        self._parents = parents
-
-    def __repr__(self):
-        classname = type(self).__name__
-        return f"<{classname} ID={self.ID} at {hex(id(self))}>"
-
-    def __deepcopy__(self, memo):
-        """
-        Deep copy of a DAG element, container (DAG) is explicitly not copied
-        User has to reassign copied DAG element to original DAG if desired
-        """
-        new_element = self.__class__(ID=self.ID, container=self._container.__class__())
-        for key, value in vars(self).items():
-            # _container is strictly a reference, do not deepcopy
-            if key != "_container":
-                new_element.__dict__[key] = deepcopy(value)
-        return new_element
-
-    @property
-    def ID(self):
-        """Unique identifier of the element. Setting a new ID also updates the references of parent and child
-        elements, and the key of the element in its container.
-        """
-        return self._ID
-
-    @ID.setter
-    def ID(self, value):
-        old_ID = self._ID
-        if not self._original_ID:
-            self._original_ID = old_ID
-        self._ID = value
-        if self._container is None:
-            return
-        for child_ID in self._children:
-            child = self._container[child_ID]
-            child._parents = [value if parent_ID == old_ID else parent_ID for parent_ID in child._parents]
-        for parent_ID in self._parents:
-            parent = self._container[parent_ID]
-            parent._children = [value if child_ID == old_ID else child_ID for child_ID in parent._children]
-        self._container[value] = self._container.pop(old_ID)
-
-    @property
-    def parents(self) -> "DirectedAcyclicGraph":
-        """All ancestors of this element (parents, their parents, etc.), as a new graph of the same type as the
-        container
-        """
-        graph = self._container.__class__()
-        for element in self._traverse(direction="parents"):
-            if element == self:
-                continue
-            graph[element.ID] = element
-        return graph
-
-    @property
-    def children(self) -> "DirectedAcyclicGraph":
-        """All descendants of this element (children, their children, etc.), as a new graph of the same type as the
-        container
-        """
-        graph = self._container.__class__()
-        for element in self._traverse(direction="children"):
-            if element == self:
-                continue
-            graph[element.ID] = element
-        return graph
-
-    def _traverse(
-        self,
-        direction: str = "children",
-        visited: Optional[set] = None,
-    ) -> Iterable["DAGElement"]:
-        if visited is None:
-            visited = set()
-        if self not in visited:
-            yield self
-            visited.add(self)
-        if not getattr(self, f"_{direction}"):
-            return
-        for next_ID in getattr(self, f"_{direction}"):
-            next_element = self._container[next_ID]
-            yield from next_element._traverse(direction=direction, visited=visited)
-
-
 class Attributes(MutableMapping):
-    """Attributes of an :class:`AttributedElement` as they are written in a file: a mapping of exact (case-sensitive)
-    names to lists of values. A single value is stored as a list with one value.
+    """Attributes of a :class:`DAGElement`: a mapping of exact (case-sensitive) names to lists of values. A single value is
+    stored as a list with one value.
 
     Attributes that are part of the graph, such as the ID of the element, are read-only and have tuples as values.
     """
 
-    def __init__(self, element: "AttributedElement") -> None:
+    def __init__(self, element: "DAGElement") -> None:
         self._element = element
 
     def __getitem__(self, name: str) -> Union[List[Any], Tuple[Any, ...]]:
@@ -201,9 +93,11 @@ def attribute_shortcut(name: str) -> property:
     return property(getter, setter, doc=f"Values of the ``{name}`` attribute, ``None`` if it is missing")
 
 
-class AttributedElement(DAGElement):
-    """:class:`DAGElement` with attributes from a file, see :class:`Attributes`. ``element[name]`` is shorthand for
-    ``element.attributes[name]``.
+class DAGElement:
+    """Element in a :class:`DirectedAcyclicGraph`, intended to be used as base class. Elements refer to their
+    parents and children by ID, and keep a reference to the graph (container) they belong to.
+
+    Elements have attributes, see :class:`Attributes`. ``element[name]`` is shorthand for ``element.attributes[name]``.
 
     Args:
         ID (str): Unique identifier
@@ -215,7 +109,7 @@ class AttributedElement(DAGElement):
 
     # Python attributes that can be assigned, other than properties and names that start with an underscore
     _fields: Tuple[str, ...] = ()
-    # File attributes that can not be assigned
+    # Names in attributes that can not be assigned
     _read_only_attributes: Tuple[str, ...] = ()
 
     def __init__(
@@ -226,9 +120,21 @@ class AttributedElement(DAGElement):
         parents: List[str] = None,
         attributes: Optional[Mapping[str, Any]] = None,
     ):
-        super().__init__(ID=ID, container=container, children=children, parents=parents)
+        self._ID = ID
+        self._original_ID = ID
+        self._container = container
+        if children is None:
+            children = []
+        self._children = children
+        if parents is None:
+            parents = []
+        self._parents = parents
         self._attributes: Dict[str, List[Any]] = dict()
         self.attributes.update(attributes or {})
+
+    def __repr__(self):
+        classname = type(self).__name__
+        return f"<{classname} ID={self.ID} at {hex(id(self))}>"
 
     def _graph_attributes(self) -> Dict[str, List[str]]:
         """Read-only attributes that follow from the graph"""
@@ -236,13 +142,13 @@ class AttributedElement(DAGElement):
 
     @property
     def attributes(self) -> Attributes:
-        """Attributes as they are written in a file, with exact names"""
+        """Attributes of the element, with exact names"""
         return Attributes(self)
 
     def _check_reserved(self, name: str) -> None:
         if name in self._fields:
             raise KeyError(
-                f'Use element.{name} for the {name} column, and element.attributes["{name}"] for an attribute'
+                f'Use element.{name} for the {name} field, and element.attributes["{name}"] for an attribute'
             )
 
     def __getitem__(self, name: str) -> Union[List[Any], Tuple[Any, ...]]:
@@ -267,10 +173,84 @@ class AttributedElement(DAGElement):
     def __setattr__(self, name: str, value: Any) -> None:
         if not name.startswith("_") and name not in self._fields and not hasattr(type(self), name):
             raise AttributeError(
-                f"{type(self).__name__} has no attribute '{name}', use [\"{name}\"] to set an attribute that is written "
-                "to files"
+                f"{type(self).__name__} has no attribute '{name}', use [\"{name}\"] to set an attribute"
             )
         super().__setattr__(name, value)
+
+    def __deepcopy__(self, memo):
+        """
+        Deep copy of a DAG element, container (DAG) is explicitly not copied
+        User has to reassign copied DAG element to original DAG if desired
+        """
+        new_element = self.__class__(ID=self.ID, container=self._container.__class__())
+        for key, value in vars(self).items():
+            # _container is strictly a reference, do not deepcopy
+            if key != "_container":
+                new_element.__dict__[key] = deepcopy(value)
+        return new_element
+
+    @property
+    def ID(self):
+        """Unique identifier of the element. Setting a new ID also updates the references of parent and child
+        elements, and the key of the element in its container.
+        """
+        return self._ID
+
+    @ID.setter
+    def ID(self, value):
+        old_ID = self._ID
+        if not self._original_ID:
+            self._original_ID = old_ID
+        self._ID = value
+        if self._container is None:
+            return
+        for child_ID in self._children:
+            child = self._container[child_ID]
+            child._parents = [value if parent_ID == old_ID else parent_ID for parent_ID in child._parents]
+        for parent_ID in self._parents:
+            parent = self._container[parent_ID]
+            parent._children = [value if child_ID == old_ID else child_ID for child_ID in parent._children]
+        self._container[value] = self._container.pop(old_ID)
+
+    @property
+    def parents(self) -> "DirectedAcyclicGraph":
+        """All ancestors of this element (parents, their parents, etc.), as a new graph of the same type as the
+        container
+        """
+        graph = self._container.__class__()
+        for element in self._traverse(direction="parents"):
+            if element == self:
+                continue
+            graph[element.ID] = element
+        return graph
+
+    @property
+    def children(self) -> "DirectedAcyclicGraph":
+        """All descendants of this element (children, their children, etc.), as a new graph of the same type as the
+        container
+        """
+        graph = self._container.__class__()
+        for element in self._traverse(direction="children"):
+            if element == self:
+                continue
+            graph[element.ID] = element
+        return graph
+
+    def _traverse(
+        self,
+        direction: str = "children",
+        visited: Optional[set] = None,
+    ) -> Iterable["DAGElement"]:
+        if visited is None:
+            visited = set()
+        if self not in visited:
+            yield self
+            visited.add(self)
+        if not getattr(self, f"_{direction}"):
+            return
+        for next_ID in getattr(self, f"_{direction}"):
+            next_element = self._container[next_ID]
+            yield from next_element._traverse(direction=direction, visited=visited)
 
 
 class DirectedAcyclicGraph:

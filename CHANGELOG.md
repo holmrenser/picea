@@ -24,7 +24,7 @@ Breaking changes to annotations and ontologies:
 - `SequenceInterval` and `OntologyTerm` take `attributes=` instead of keyword arguments.
 - GFF `parent=` is no longer read as `Parent=`, and warns. json files written by older versions have lowercase names.
 - GTF written from GFF3 has exact attribute names (`Name`, not `name`).
-- `parse_gff_attribute_string` has no `case_sensitive_attribute_keys` argument. `DAGElement` has no item access.
+- `parse_gff_attribute_string` has no `case_sensitive_attribute_keys` argument. Item access on `DAGElement` is for attributes only.
 
 Added: RNA, IUPAC nucleotide codes, amino acids `BZJUO`, `alphabet=` arguments, `Sequence.replace`.
 

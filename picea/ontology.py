@@ -3,10 +3,10 @@ from collections import defaultdict
 from itertools import groupby
 from typing import Any, List, Mapping, Optional
 
-from .dag import AttributedElement, DirectedAcyclicGraph, attribute_shortcut
+from .dag import DAGElement, DirectedAcyclicGraph, attribute_shortcut
 
 
-class OntologyTerm(AttributedElement):
+class OntologyTerm(DAGElement):
     """Single term in an :class:`Ontology`. OBO tags are attributes with list values, accessed by their exact name:
     ``term["def"]``, or ``term.attributes`` for all attributes. The ``id``, ``is_a`` and ``relationship`` attributes
     are read-only.
