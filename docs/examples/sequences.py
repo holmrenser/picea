@@ -25,8 +25,8 @@ from picea import MultipleSequenceAlignment, Sequence, SequenceCollection
 # %% [markdown]
 # ## Single sequences
 #
-# A sequence has a header and a sequence string. When no alphabet is given, picea picks the best matching one (DNA
-# or amino acid).
+# A sequence has a header and a sequence string. When no alphabet is given, picea picks the best matching one (DNA,
+# RNA or amino acid).
 
 # %%
 dna = Sequence("my_gene", "ATGGCTAGCAAAGGAGAAGAACTTTTCACTGGATAA")
