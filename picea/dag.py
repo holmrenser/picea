@@ -8,8 +8,8 @@ from warnings import warn
 
 
 class Attributes(MutableMapping):
-    """Attributes of a :class:`DAGElement`: a mapping of exact (case-sensitive) names to lists of values. A single value is
-    stored as a list with one value.
+    """Attributes of a :class:`DAGElement`: a mapping of exact (case-sensitive) names to lists of values. A single value
+    is stored as a list with one value.
 
     Attributes that are part of the graph, such as the ID of the element, are read-only and have tuples as values.
     """
