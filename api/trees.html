@@ -287,10 +287,10 @@ attributes <code class="docutils literal notranslate"><span class="pre">parent</
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>name</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em>) – Node name</p></li>
-<li><p><strong>length</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.14)"><em>float</em></a><em>]</em>) – Length of the branch to the parent node</p></li>
+<li><p><strong>name</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – Node name</p></li>
+<li><p><strong>length</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>]</em>) – Length of the branch to the parent node</p></li>
 <li><p><strong>children</strong> (<em>Optional</em><em>[</em><em>List</em><em>[</em><a class="reference internal" href="#picea.Tree" title="picea.Tree"><em>Tree</em></a><em>]</em><em>]</em>) – Child nodes</p></li>
-<li><p><strong>ID</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><em>int</em></a><em>]</em>) – Node ID</p></li>
+<li><p><strong>ID</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em>) – Node ID</p></li>
 </ul>
 </dd>
 </dl>
@@ -309,7 +309,7 @@ traversal)</p>
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#IndexError" title="(in Python v3.14)"><strong>IndexError</strong></a> – If no node has this name</p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#IndexError" title="(in Python v3.15)"><strong>IndexError</strong></a> – If no node has this name</p>
 </dd>
 <dt class="field-even">Type<span class="colon">:</span></dt>
 <dd class="field-even"><p>Name based index</p>
@@ -332,7 +332,7 @@ pre-order, starting with 0 for the root.</p>
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#IndexError" title="(in Python v3.14)"><strong>IndexError</strong></a> – If no node has this ID</p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#IndexError" title="(in Python v3.15)"><strong>IndexError</strong></a> – If no node has this ID</p>
 </dd>
 <dt class="field-even">Type<span class="colon">:</span></dt>
 <dd class="field-even"><p>ID based index</p>
@@ -356,42 +356,42 @@ pre-order, starting with 0 for the root.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.Tree.nodes">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">nodes</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.14)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#picea.Tree" title="picea.tree.Tree"><span class="pre">Tree</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.Tree.nodes" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">nodes</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#picea.Tree" title="picea.tree.Tree"><span class="pre">Tree</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.Tree.nodes" title="Link to this definition">¶</a></dt>
 <dd><p>A list of all tree nodes in breadth-first order</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>A list of all tree nodes</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.14)">list</a></p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a></p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.Tree.leaves">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">leaves</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.14)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#picea.Tree" title="picea.tree.Tree"><span class="pre">Tree</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.Tree.leaves" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">leaves</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#picea.Tree" title="picea.tree.Tree"><span class="pre">Tree</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.Tree.leaves" title="Link to this definition">¶</a></dt>
 <dd><p>A list of leaf nodes only</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>A list of leaf nodes only</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.14)">list</a></p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a></p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.Tree.links">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">links</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.14)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.14)"><span class="pre">Tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#picea.Tree" title="picea.tree.Tree"><span class="pre">Tree</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#picea.Tree" title="picea.tree.Tree"><span class="pre">Tree</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.Tree.links" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">links</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><span class="pre">Tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#picea.Tree" title="picea.tree.Tree"><span class="pre">Tree</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#picea.Tree" title="picea.tree.Tree"><span class="pre">Tree</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.Tree.links" title="Link to this definition">¶</a></dt>
 <dd><p>A list of all (parent, child) combinations</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>All (parent,child) combinations</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.14)">list</a></p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -411,8 +411,8 @@ If some nodes have a branch length, other nodes (except the root) without one ge
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>string</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em>) – Newick formatted string</p></li>
-<li><p><strong>filename</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em>) – Newick filename</p></li>
+<li><p><strong>string</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – Newick formatted string</p></li>
+<li><p><strong>filename</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – Newick filename</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -437,14 +437,14 @@ branch length is not written.</p>
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>branch_lengths</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.14)"><em>bool</em></a><em>, </em><em>optional</em>) – Include branch lengths. Nodes without a branch length are written with
+<dd class="field-odd"><p><strong>branch_lengths</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Include branch lengths. Nodes without a branch length are written with
 length 0, with a warning. Defaults to False.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>Newick formatted string</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a></p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -485,13 +485,13 @@ index, and the tree has no branch lengths.</p>
 <dd><p>json formatted string of <a class="reference internal" href="#picea.Tree.to_dict" title="picea.Tree.to_dict"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_dict()</span></code></a></p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>indent</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><em>int</em></a><em>]</em>) – Indentation, passed to <a class="reference external" href="https://docs.python.org/3/library/json.html#json.dumps" title="(in Python v3.14)"><code class="xref py py-func docutils literal notranslate"><span class="pre">json.dumps()</span></code></a></p>
+<dd class="field-odd"><p><strong>indent</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em>) – Indentation, passed to <a class="reference external" href="https://docs.python.org/3/library/json.html#json.dumps" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">json.dumps()</span></code></a></p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>json formatted string</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a></p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -532,7 +532,7 @@ pre-order traversel</p>
 <dl class="field-list simple">
 <dt class="field-odd">Keyword Arguments<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>post_order</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.14)"><em>bool</em></a><em>, </em><em>optional</em>) – Depth first search in post-order</p></li>
+<li><p><strong>post_order</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Depth first search in post-order</p></li>
 <li><p><strong>True</strong> (<em>traversal</em><em> or </em><em>not. Defaults to</em>)</p></li>
 </ul>
 </dd>
@@ -546,8 +546,8 @@ pre-order traversel</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>rename_func</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em>) – Function that takes a leaf name and returns a new name</p></li>
-<li><p><strong>inplace</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.14)"><em>bool</em></a>) – Rename the leaves of this tree. If False, rename and return a copy.</p></li>
+<li><p><strong>rename_func</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – Function that takes a leaf name and returns a new name</p></li>
+<li><p><strong>inplace</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – Rename the leaves of this tree. If False, rename and return a copy.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -569,25 +569,25 @@ pre-order traversel</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tree</strong> (<a class="reference internal" href="#picea.Tree" title="picea.Tree"><em>Tree</em></a>) – Tree to plot</p></li>
-<li><p><strong>style</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>, </em><em>TreeStyle</em><em>]</em><em>, </em><em>optional</em>) – Branch style: <code class="docutils literal notranslate"><span class="pre">&quot;square&quot;</span></code> (right angles), <code class="docutils literal notranslate"><span class="pre">&quot;triangular&quot;</span></code>
+<li><p><strong>style</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>TreeStyle</em><em>]</em><em>, </em><em>optional</em>) – Branch style: <code class="docutils literal notranslate"><span class="pre">&quot;square&quot;</span></code> (right angles), <code class="docutils literal notranslate"><span class="pre">&quot;triangular&quot;</span></code>
 (straight lines from parent to child), or <code class="docutils literal notranslate"><span class="pre">&quot;radial&quot;</span></code> (root in the center). Defaults to
 <code class="docutils literal notranslate"><span class="pre">TreeStyle.square</span></code>.</p></li>
-<li><p><strong>branchlengths</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.14)"><em>bool</em></a><em>, </em><em>optional</em>) – Scale branches by their length. Use False to plot a cladogram. Trees without
+<li><p><strong>branchlengths</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Scale branches by their length. Use False to plot a cladogram. Trees without
 branch lengths are always plotted as a cladogram. Defaults to True.</p></li>
-<li><p><strong>ltr</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.14)"><em>bool</em></a><em>, </em><em>optional</em>) – Plot left to right (root on the left). Ignored for the radial style. Defaults to True.</p></li>
-<li><p><strong>node_labels</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.14)"><em>bool</em></a><em>, </em><em>optional</em>) – Show the names of internal nodes, e.g. support values. Defaults to True.</p></li>
-<li><p><strong>leaf_labels</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.14)"><em>bool</em></a><em>, </em><em>optional</em>) – Show leaf names. Defaults to True.</p></li>
-<li><p><strong>leaf_marker</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>, </em><em>Callable</em><em>, </em><em>None</em><em>]</em><em>, </em><em>optional</em>) – Matplotlib marker for leaves, a function that takes a
+<li><p><strong>ltr</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Plot left to right (root on the left). Ignored for the radial style. Defaults to True.</p></li>
+<li><p><strong>node_labels</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Show the names of internal nodes, e.g. support values. Defaults to True.</p></li>
+<li><p><strong>leaf_labels</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Show leaf names. Defaults to True.</p></li>
+<li><p><strong>leaf_marker</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>Callable</em><em>, </em><em>None</em><em>]</em><em>, </em><em>optional</em>) – Matplotlib marker for leaves, a function that takes a
 leaf and returns a marker, or None for no markers. Defaults to <code class="docutils literal notranslate"><span class="pre">&quot;o&quot;</span></code>.</p></li>
-<li><p><strong>leaf_marker_fill</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>, </em><em>Callable</em><em>[</em><em>[</em><a class="reference internal" href="#picea.Tree" title="picea.Tree"><em>Tree</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em><em>, </em><em>None</em><em>]</em><em>, </em><em>optional</em>) – Marker fill color, or a function
+<li><p><strong>leaf_marker_fill</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>Callable</em><em>[</em><em>[</em><a class="reference internal" href="#picea.Tree" title="picea.Tree"><em>Tree</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>, </em><em>None</em><em>]</em><em>, </em><em>optional</em>) – Marker fill color, or a function
 that takes a leaf and returns a color. Defaults to <code class="docutils literal notranslate"><span class="pre">&quot;white&quot;</span></code>.</p></li>
-<li><p><strong>leaf_marker_edge</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>, </em><em>Callable</em><em>[</em><em>[</em><a class="reference internal" href="#picea.Tree" title="picea.Tree"><em>Tree</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em><em>, </em><em>None</em><em>]</em><em>, </em><em>optional</em>) – Marker edge color, or a function
+<li><p><strong>leaf_marker_edge</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>Callable</em><em>[</em><em>[</em><a class="reference internal" href="#picea.Tree" title="picea.Tree"><em>Tree</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>, </em><em>None</em><em>]</em><em>, </em><em>optional</em>) – Marker edge color, or a function
 that takes a leaf and returns a color. Defaults to <code class="docutils literal notranslate"><span class="pre">&quot;black&quot;</span></code>.</p></li>
-<li><p><strong>branch_linestyle</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.14)"><em>dict</em></a><em>, </em><em>Callable</em><em>[</em><em>[</em><em>Tuple</em><em>[</em><a class="reference internal" href="#picea.Tree" title="picea.Tree"><em>Tree</em></a><em>, </em><a class="reference internal" href="#picea.Tree" title="picea.Tree"><em>Tree</em></a><em>]</em><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.14)"><em>dict</em></a><em>]</em><em>, </em><em>None</em><em>]</em><em>, </em><em>optional</em>) – Keyword arguments for
+<li><p><strong>branch_linestyle</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a><em>, </em><em>Callable</em><em>[</em><em>[</em><em>Tuple</em><em>[</em><a class="reference internal" href="#picea.Tree" title="picea.Tree"><em>Tree</em></a><em>, </em><a class="reference internal" href="#picea.Tree" title="picea.Tree"><em>Tree</em></a><em>]</em><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a><em>]</em><em>, </em><em>None</em><em>]</em><em>, </em><em>optional</em>) – Keyword arguments for
 <a class="reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.plot.html#matplotlib.axes.Axes.plot" title="(in Matplotlib v3.11.2)"><code class="xref py py-meth docutils literal notranslate"><span class="pre">matplotlib.axes.Axes.plot()</span></code></a> used to draw branches, or a function that takes a
 <code class="docutils literal notranslate"><span class="pre">(parent,</span> <span class="pre">child)</span></code> tuple and returns them. Defaults to None (thin black lines).</p></li>
 <li><p><strong>ax</strong> (<em>Optional</em><em>[</em><em>Ax</em><em>]</em><em>, </em><em>optional</em>) – Axes to plot on. A new figure is created when not given.</p></li>
-<li><p><strong>return_layout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.14)"><em>bool</em></a><em>, </em><em>optional</em>) – Also return the node coordinates (see <a class="reference internal" href="#picea.calculate_tree_layout" title="picea.calculate_tree_layout"><code class="xref py py-func docutils literal notranslate"><span class="pre">calculate_tree_layout()</span></code></a>).
+<li><p><strong>return_layout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Also return the node coordinates (see <a class="reference internal" href="#picea.calculate_tree_layout" title="picea.calculate_tree_layout"><code class="xref py py-func docutils literal notranslate"><span class="pre">calculate_tree_layout()</span></code></a>).
 Defaults to False.</p></li>
 </ul>
 </dd>
@@ -599,8 +599,8 @@ Defaults to False.</p></li>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.14)"><strong>ValueError</strong></a> – If <code class="docutils literal notranslate"><span class="pre">style</span></code> is not a valid style</p></li>
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.14)"><strong>TypeError</strong></a> – If a styling option has an invalid type</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If <code class="docutils literal notranslate"><span class="pre">style</span></code> is not a valid style</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – If a styling option has an invalid type</p></li>
 </ul>
 </dd>
 </dl>
@@ -625,11 +625,11 @@ the root is in the center, the radius is the distance to the root, and leaves ar
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tree</strong> (<a class="reference internal" href="#picea.Tree" title="picea.Tree"><em>Tree</em></a>) – Tree</p></li>
-<li><p><strong>style</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>, </em><em>TreeStyle</em><em>]</em><em>, </em><em>optional</em>) – <code class="docutils literal notranslate"><span class="pre">&quot;square&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;triangular&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;radial&quot;</span></code>. Only <code class="docutils literal notranslate"><span class="pre">&quot;radial&quot;</span></code>
+<li><p><strong>style</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>TreeStyle</em><em>]</em><em>, </em><em>optional</em>) – <code class="docutils literal notranslate"><span class="pre">&quot;square&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;triangular&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;radial&quot;</span></code>. Only <code class="docutils literal notranslate"><span class="pre">&quot;radial&quot;</span></code>
 changes the node coordinates. Defaults to <code class="docutils literal notranslate"><span class="pre">TreeStyle.square</span></code>.</p></li>
-<li><p><strong>ltr</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.14)"><em>bool</em></a><em>, </em><em>optional</em>) – Left to right layout (root on the left). If False, x coordinates are negative.
+<li><p><strong>ltr</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Left to right layout (root on the left). If False, x coordinates are negative.
 Ignored for the radial layout. Defaults to True.</p></li>
-<li><p><strong>branchlengths</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.14)"><em>bool</em></a><em>, </em><em>optional</em>) – Use branch lengths. Defaults to True.</p></li>
+<li><p><strong>branchlengths</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Use branch lengths. Defaults to True.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -639,7 +639,7 @@ Ignored for the radial layout. Defaults to True.</p></li>
 <dd class="field-odd"><p>LayoutDict</p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.14)"><strong>ValueError</strong></a> – If <code class="docutils literal notranslate"><span class="pre">style</span></code> is not a valid style</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If <code class="docutils literal notranslate"><span class="pre">style</span></code> is not a valid style</p>
 </dd>
 </dl>
 </dd></dl>

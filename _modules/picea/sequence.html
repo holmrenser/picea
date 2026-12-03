@@ -247,8 +247,8 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">uuid</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">ABCMeta</span><span class="p">,</span> <span class="n">abstractmethod</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span><span class="p">,</span> <span class="n">defaultdict</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">itertools</span><span class="w"> </span><span class="kn">import</span> <span class="n">chain</span><span class="p">,</span> <span class="n">groupby</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">replace</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">itertools</span><span class="w"> </span><span class="kn">import</span> <span class="n">chain</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">subprocess</span><span class="w"> </span><span class="kn">import</span> <span class="n">PIPE</span><span class="p">,</span> <span class="n">Popen</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">TypeVar</span><span class="p">,</span> <span class="n">Union</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">unquote</span>
@@ -269,6 +269,20 @@
 
 <span class="c1"># A single GTF attribute: key, followed by a quoted value (that can contain ';') or an unquoted value</span>
 <span class="n">GTF_ATTRIBUTE_PATTERN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s1">'\s*([^\s;"]+)\s+("[^"]*"|[^;"]*?)\s*(?:;|$)'</span><span class="p">)</span>
+
+<span class="c1"># Watson-crick pairs, including IUPAC ambiguity codes</span>
+<span class="n">COMPLEMENT</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
+    <span class="n">DNA</span><span class="o">=</span><span class="nb">str</span><span class="o">.</span><span class="n">maketrans</span><span class="p">(</span><span class="s2">"ACGTNRYSWKMBDHVacgtnryswkmbdhv"</span><span class="p">,</span> <span class="s2">"TGCANYRSWMKVHDBtgcanyrswmkvhdb"</span><span class="p">),</span>
+    <span class="n">RNA</span><span class="o">=</span><span class="nb">str</span><span class="o">.</span><span class="n">maketrans</span><span class="p">(</span><span class="s2">"ACGUNRYSWKMBDHVacgunryswkmbdhv"</span><span class="p">,</span> <span class="s2">"UGCANYRSWMKVHDBugcanyrswmkvhdb"</span><span class="p">),</span>
+<span class="p">)</span>
+
+<span class="c1"># Used to guess alphabets: characters that are never nucleotides, and unambiguous nucleotides</span>
+<span class="n">PROTEIN_ONLY</span> <span class="o">=</span> <span class="s2">"EFILPQJOXZ*"</span>
+<span class="n">NUCLEOTIDES</span> <span class="o">=</span> <span class="s2">"ACGTUN"</span>
+<span class="n">MAX_PROTEIN_ONLY_FRACTION</span> <span class="o">=</span> <span class="mf">0.01</span>
+<span class="n">MIN_NUCLEOTIDE_FRACTION</span> <span class="o">=</span> <span class="mf">0.9</span>
+
+<span class="n">UNSET</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>  <span class="c1"># Default of arguments for which None is a valid value</span>
 
 <span class="c1"># Translate dna codons to amino acids</span>
 <span class="n">TRANSLATION</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
@@ -409,8 +423,12 @@
 <span class="sd">        Returns:</span>
 <span class="sd">            bool: true if all characters in sequence are in the alphabet</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">if</span> <span class="n">s</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span> <span class="k">else</span> <span class="mi">0</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sequence</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span></div>
+        <span class="k">return</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unknown_characters</span><span class="p">(</span><span class="n">sequence</span><span class="p">)</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_unknown_characters</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Sorted unique characters of a sequence that are not in the alphabet"""</span>
+        <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">char</span> <span class="k">for</span> <span class="n">char</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="n">sequence</span><span class="p">)</span> <span class="k">if</span> <span class="n">char</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Alphabet.complement">
 <a class="viewcode-back" href="../../api/sequences.html#picea.Alphabet.complement">[docs]</a>
@@ -427,14 +445,18 @@
 
 <span class="sd">        Returns:</span>
 <span class="sd">            str: complementary strand sequence string</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            TypeError: If the alphabet is not DNA or RNA</span>
+<span class="sd">            ValueError: If the sequence has characters without a complement</span>
 <span class="sd">        """</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"DNA"</span><span class="p">:</span>
-            <span class="n">complement</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="s2">"acgtnACGTN-?"</span><span class="p">,</span> <span class="s2">"tgcanTGCAN-?"</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
-        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"RNA"</span><span class="p">:</span>
-            <span class="n">complement</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="s2">"acgunACGUN-?"</span><span class="p">,</span> <span class="s2">"ugcanUGCAN-?"</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
-        <span class="k">else</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">COMPLEMENT</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"Cannot complement non-DNA or non-RNA alphabet"</span><span class="p">)</span>
-        <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">complement</span><span class="p">[</span><span class="n">s</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sequence</span><span class="p">)</span></div>
+        <span class="n">table</span> <span class="o">=</span> <span class="n">COMPLEMENT</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">]</span>
+        <span class="n">unknown</span> <span class="o">=</span> <span class="p">[</span><span class="n">char</span> <span class="k">for</span> <span class="n">char</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">sequence</span><span class="p">))</span> <span class="k">if</span> <span class="nb">ord</span><span class="p">(</span><span class="n">char</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">table</span> <span class="ow">and</span> <span class="n">char</span> <span class="ow">not</span> <span class="ow">in</span> <span class="s2">"-?"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Cannot complement </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> characters </span><span class="si">{</span><span class="n">unknown</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">sequence</span><span class="o">.</span><span class="n">translate</span><span class="p">(</span><span class="n">table</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Alphabet.translate">
@@ -455,7 +477,7 @@
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"DNA"</span><span class="p">,</span> <span class="s2">"RNA"</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"Cannot translate non-DNA or non-RNA alphabet"</span><span class="p">)</span>
-        <span class="n">codons</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"..."</span><span class="p">,</span> <span class="n">sequence</span><span class="o">.</span><span class="n">upper</span><span class="p">())</span>
+        <span class="n">codons</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"..."</span><span class="p">,</span> <span class="n">sequence</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"U"</span><span class="p">,</span> <span class="s2">"T"</span><span class="p">))</span>
         <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">TRANSLATION</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">codon</span><span class="p">,</span> <span class="s2">"X"</span><span class="p">)</span> <span class="k">for</span> <span class="n">codon</span> <span class="ow">in</span> <span class="n">codons</span><span class="p">)</span></div>
 </div>
 
@@ -466,9 +488,9 @@
 <span class="sd">    Factory function that returns a specific alphabet</span>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span>
-        <span class="n">DNA</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">Alphabet</span><span class="p">(</span><span class="s2">"DNA"</span><span class="p">,</span> <span class="s2">"-?acgtnACGNT"</span><span class="p">),</span>
-        <span class="n">RNA</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">Alphabet</span><span class="p">(</span><span class="s2">"RNA"</span><span class="p">,</span> <span class="s2">"-?acgunACGNU"</span><span class="p">),</span>
-        <span class="n">AminoAcid</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">Alphabet</span><span class="p">(</span><span class="s2">"AminoAcid"</span><span class="p">,</span> <span class="s2">"*-?acdefghiklmnpqrstvwxyACDEFGHIKLMNPQRSTVWXY"</span><span class="p">),</span>
+        <span class="n">DNA</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">Alphabet</span><span class="p">(</span><span class="s2">"DNA"</span><span class="p">,</span> <span class="s2">"-?acgtnryswkmbdhvACGTNRYSWKMBDHV"</span><span class="p">),</span>
+        <span class="n">RNA</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">Alphabet</span><span class="p">(</span><span class="s2">"RNA"</span><span class="p">,</span> <span class="s2">"-?acgunryswkmbdhvACGUNRYSWKMBDHV"</span><span class="p">),</span>
+        <span class="n">AminoAcid</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">Alphabet</span><span class="p">(</span><span class="s2">"AminoAcid"</span><span class="p">,</span> <span class="s2">"*-?abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"</span><span class="p">),</span>
     <span class="p">)[</span><span class="n">alphabet</span><span class="p">]</span>
 
 
@@ -479,7 +501,7 @@
 <span class="sd">    """</span>
 
     <span class="n">DNA</span><span class="p">:</span> <span class="n">Alphabet</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">alphabet_factory</span><span class="p">(</span><span class="s2">"DNA"</span><span class="p">))</span>
-    <span class="c1"># RNA: Alphabet = field(default_factory=alphabet_factory("RNA"))</span>
+    <span class="n">RNA</span><span class="p">:</span> <span class="n">Alphabet</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">alphabet_factory</span><span class="p">(</span><span class="s2">"RNA"</span><span class="p">))</span>
     <span class="n">AminoAcid</span><span class="p">:</span> <span class="n">Alphabet</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">alphabet_factory</span><span class="p">(</span><span class="s2">"AminoAcid"</span><span class="p">))</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -491,26 +513,56 @@
 
 <div class="viewcode-block" id="guess_alphabet">
 <a class="viewcode-back" href="../../api/sequences.html#picea.guess_alphabet">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">guess_alphabet</span><span class="p">(</span><span class="n">sequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">n_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Alphabet</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Guess the alphabet of a sequence string: the alphabet that contains the most sequence characters. Ties go to</span>
-<span class="sd">    the smallest alphabet, so a sequence of only nucleotide characters is DNA.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">guess_alphabet</span><span class="p">(</span><span class="n">sequence</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="n">Alphabet</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Guess the alphabet of a sequence string, or the shared alphabet of multiple sequence strings. Gaps and case are</span>
+<span class="sd">    ignored. Sequences with more than 1% characters that only occur in proteins are amino acids. Other sequences are</span>
+<span class="sd">    DNA or RNA if at least 90% of the characters are ``ACGTUN``, and amino acids otherwise.</span>
+
+<span class="sd">    Short peptides can look like DNA (e.g. ``GATTACA``), these need an explicit alphabet.</span>
 
 <span class="sd">    Examples:</span>
 <span class="sd">        &gt;&gt;&gt; guess_alphabet('ACGTTGCA').name</span>
 <span class="sd">        'DNA'</span>
 <span class="sd">        &gt;&gt;&gt; guess_alphabet('MKVLAAGIVGLL').name</span>
 <span class="sd">        'AminoAcid'</span>
+<span class="sd">        &gt;&gt;&gt; guess_alphabet(['ACGU', 'GGCC']).name</span>
+<span class="sd">        'RNA'</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        sequence (str): Sequence string</span>
-<span class="sd">        n_chars (int, optional): Number of sequence characters to use. Defaults to 100.</span>
+<span class="sd">        sequence (Union[str, Iterable[str]]): Sequence string(s)</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Alphabet: Best matching alphabet</span>
-<span class="sd">    """</span>
-    <span class="n">chars</span> <span class="o">=</span> <span class="n">sequence</span><span class="p">[:</span><span class="n">n_chars</span><span class="p">]</span>
-    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">alphabets</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">alphabet</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="n">char</span> <span class="ow">in</span> <span class="n">alphabet</span> <span class="k">for</span> <span class="n">char</span> <span class="ow">in</span> <span class="n">chars</span><span class="p">))</span></div>
 
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If nucleotide sequences have both T and U</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">_guess_alphabet</span><span class="p">([</span><span class="n">sequence</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sequence</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">sequence</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="ow">or</span> <span class="n">alphabets</span><span class="o">.</span><span class="n">DNA</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_guess_alphabet</span><span class="p">(</span><span class="n">sequences</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">strict</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Alphabet</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Guess the shared alphabet of sequences, None if there are only gaps. Nucleotides with both T and U raise if</span>
+<span class="sd">    ``strict``, and are DNA with a warning otherwise (for sequences read from a file)."""</span>
+    <span class="n">counts</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">sequence</span> <span class="ow">in</span> <span class="n">sequences</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">char</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="n">sequence</span><span class="p">):</span>
+            <span class="n">counts</span><span class="p">[</span><span class="n">char</span><span class="o">.</span><span class="n">upper</span><span class="p">()]</span> <span class="o">+=</span> <span class="n">sequence</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">char</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">gap</span> <span class="ow">in</span> <span class="s2">"-?"</span><span class="p">:</span>
+        <span class="k">del</span> <span class="n">counts</span><span class="p">[</span><span class="n">gap</span><span class="p">]</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">counts</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">total</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="nb">sum</span><span class="p">(</span><span class="n">counts</span><span class="p">[</span><span class="n">char</span><span class="p">]</span> <span class="k">for</span> <span class="n">char</span> <span class="ow">in</span> <span class="n">PROTEIN_ONLY</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_PROTEIN_ONLY_FRACTION</span> <span class="o">*</span> <span class="n">total</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">alphabets</span><span class="o">.</span><span class="n">AminoAcid</span>
+    <span class="k">if</span> <span class="nb">sum</span><span class="p">(</span><span class="n">counts</span><span class="p">[</span><span class="n">char</span><span class="p">]</span> <span class="k">for</span> <span class="n">char</span> <span class="ow">in</span> <span class="n">NUCLEOTIDES</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">MIN_NUCLEOTIDE_FRACTION</span> <span class="o">*</span> <span class="n">total</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">alphabets</span><span class="o">.</span><span class="n">AminoAcid</span>
+    <span class="k">if</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"T"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"U"</span><span class="p">]:</span>
+        <span class="n">message</span> <span class="o">=</span> <span class="s2">"Nucleotide sequences have both T and U, use alphabet= to set the alphabet"</span>
+        <span class="k">if</span> <span class="n">strict</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+        <span class="n">warn</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">message</span><span class="si">}</span><span class="s2">. Using DNA."</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">alphabets</span><span class="o">.</span><span class="n">RNA</span> <span class="k">if</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"U"</span><span class="p">]</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">counts</span><span class="p">[</span><span class="s2">"T"</span><span class="p">]</span> <span class="k">else</span> <span class="n">alphabets</span><span class="o">.</span><span class="n">DNA</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">quote_gff3</span><span class="p">(</span><span class="n">attribute_value</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -710,13 +762,11 @@
 <span class="sd">        ['mRNA1']</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        sequence (Optional[Sequence]): Annotated sequence. If given, its ``annotation`` is set to this annotation.</span>
+<span class="sd">        sequence (Optional[Sequence]): Annotated sequence</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"Sequence"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">sequence</span><span class="p">:</span>
-            <span class="n">sequence</span><span class="o">.</span><span class="n">annotation</span> <span class="o">=</span> <span class="bp">self</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">sequence</span> <span class="o">=</span> <span class="n">sequence</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_gff_headers</span> <span class="o">=</span> <span class="nb">list</span><span class="p">()</span>
 
@@ -1434,9 +1484,10 @@
 
 <div class="viewcode-block" id="Sequence">
 <a class="viewcode-back" href="../../api/sequences.html#picea.Sequence">[docs]</a>
-<span class="nd">@dataclass</span>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Sequence</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Single biological sequence with a header</span>
+<span class="w">    </span><span class="sd">"""Single biological sequence with a header. Sequences are immutable, use :meth:`replace` to get a changed copy.</span>
+<span class="sd">    The annotation is ignored when comparing sequences.</span>
 
 <span class="sd">    Examples:</span>
 <span class="sd">        &gt;&gt;&gt; dna = Sequence('test_dna', 'ACGATCGACTAGCA')</span>
@@ -1459,15 +1510,70 @@
     <span class="n">header</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">sequence</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
     <span class="n">alphabet</span><span class="p">:</span> <span class="n">Alphabet</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">annotation</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">SequenceAnnotation</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">SequenceAnnotation</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">annotation</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">SequenceAnnotation</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">SequenceAnnotation</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">compare</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="c1"># Guessed alphabets can be overruled by the alphabet of a collection</span>
+    <span class="n">_guessed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">init</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">compare</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span> <span class="o">=</span> <span class="n">alphabets</span><span class="o">.</span><span class="n">DNA</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span> <span class="o">=</span> <span class="n">guess_alphabet</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sequence</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_set_guessed</span><span class="p">(</span><span class="n">guess_alphabet</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sequence</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_set_guessed</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">alphabet</span><span class="p">:</span> <span class="n">Alphabet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"alphabet"</span><span class="p">,</span> <span class="n">alphabet</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_guessed"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_from_guess</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">alphabet</span><span class="p">:</span> <span class="n">Alphabet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Sequence"</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Sequence with an alphabet that was guessed elsewhere"""</span>
+        <span class="n">new</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">sequence</span><span class="p">,</span> <span class="n">alphabet</span><span class="o">=</span><span class="n">alphabet</span><span class="p">)</span>
+        <span class="n">new</span><span class="o">.</span><span class="n">_set_guessed</span><span class="p">(</span><span class="n">alphabet</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">new</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_derive</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Sequence"</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Sequence with the same header and alphabet, without annotation"""</span>
+        <span class="n">new</span> <span class="o">=</span> <span class="n">Sequence</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="n">sequence</span><span class="p">,</span> <span class="n">alphabet</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="p">)</span>
+        <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">new</span><span class="p">,</span> <span class="s2">"_guessed"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_guessed</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">new</span>
+
+<div class="viewcode-block" id="Sequence.replace">
+<a class="viewcode-back" href="../../api/sequences.html#picea.Sequence.replace">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">replace</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">header</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">UNSET</span><span class="p">,</span>
+        <span class="n">sequence</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">UNSET</span><span class="p">,</span>
+        <span class="n">alphabet</span><span class="p">:</span> <span class="n">Alphabet</span> <span class="o">=</span> <span class="n">UNSET</span><span class="p">,</span>
+        <span class="n">annotation</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">SequenceAnnotation</span><span class="p">]</span> <span class="o">=</span> <span class="n">UNSET</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Sequence"</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Copy of the sequence with some values replaced</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; s = Sequence('test_dna', 'ACGTA')</span>
+<span class="sd">            &gt;&gt;&gt; s.replace(sequence='GG').sequence</span>
+<span class="sd">            'GG'</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            header (str): New header</span>
+<span class="sd">            sequence (str): New sequence string. The alphabet is kept.</span>
+<span class="sd">            alphabet (Alphabet): New alphabet</span>
+<span class="sd">            annotation (Optional[SequenceAnnotation]): New annotation, ``None`` for an empty annotation</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Sequence: New sequence</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If the length of an annotated sequence changes and no annotation is given</span>
+<span class="sd">        """</span>
+        <span class="n">arguments</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">header</span><span class="o">=</span><span class="n">header</span><span class="p">,</span> <span class="n">sequence</span><span class="o">=</span><span class="n">sequence</span><span class="p">,</span> <span class="n">alphabet</span><span class="o">=</span><span class="n">alphabet</span><span class="p">,</span> <span class="n">annotation</span><span class="o">=</span><span class="n">annotation</span><span class="p">)</span>
+        <span class="n">changes</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">arguments</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">UNSET</span><span class="p">}</span>
+        <span class="k">if</span> <span class="n">changes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"annotation"</span><span class="p">,</span> <span class="n">UNSET</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">changes</span><span class="p">[</span><span class="s2">"annotation"</span><span class="p">]</span> <span class="o">=</span> <span class="n">SequenceAnnotation</span><span class="p">()</span>
+        <span class="n">new</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">changes</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">annotation</span> <span class="ow">is</span> <span class="n">UNSET</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">annotation</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">new</span><span class="o">.</span><span class="n">sequence</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sequence</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Changing the length of an annotated sequence requires annotation= (None to drop it)"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">alphabet</span> <span class="ow">is</span> <span class="n">UNSET</span><span class="p">:</span>
+            <span class="nb">object</span><span class="o">.</span><span class="fm">__setattr__</span><span class="p">(</span><span class="n">new</span><span class="p">,</span> <span class="s2">"_guessed"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_guessed</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">new</span></div>
+
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Sequence"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Subset a sequence based on a key (can be int or slice)</span>
@@ -1476,11 +1582,11 @@
 <span class="sd">            &gt;&gt;&gt; s = Sequence('test_dna', 'ACGTA')</span>
 <span class="sd">            &gt;&gt;&gt; s[2:]</span>
 <span class="sd">            Sequence(header='test_dna', \</span>
-<span class="sd">alphabet=Alphabet(name='DNA', members='-?acgtnACGNT'))</span>
+<span class="sd">alphabet=Alphabet(name='DNA', members='-?acgtnryswkmbdhvACGTNRYSWKMBDHV'))</span>
 <span class="sd">            &gt;&gt;&gt; len(s[2:])</span>
 <span class="sd">            3</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="n">Sequence</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="n">alphabet</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_derive</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sequence</span><span class="p">[</span><span class="n">key</span><span class="p">])</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Length of the sequence</span>
@@ -1501,7 +1607,7 @@
 <span class="sd">            &gt;&gt;&gt; s.uppercase.sequence</span>
 <span class="sd">            'ACGTA'</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="n">Sequence</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence</span><span class="o">.</span><span class="n">upper</span><span class="p">(),</span> <span class="n">alphabet</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_derive</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sequence</span><span class="o">.</span><span class="n">upper</span><span class="p">())</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">lowercase</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Sequence"</span><span class="p">:</span>
@@ -1512,7 +1618,7 @@
 <span class="sd">            &gt;&gt;&gt; s.lowercase.sequence</span>
 <span class="sd">            'acgta'</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="n">Sequence</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="n">alphabet</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_derive</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sequence</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">reverse</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Sequence"</span><span class="p">:</span>
@@ -1523,7 +1629,7 @@
 <span class="sd">            &gt;&gt;&gt; s.reverse.sequence</span>
 <span class="sd">            'ATGCA'</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="n">Sequence</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">alphabet</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_derive</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sequence</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">complement</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Sequence"</span><span class="p">:</span>
@@ -1534,7 +1640,7 @@
 <span class="sd">            &gt;&gt;&gt; s.complement.sequence</span>
 <span class="sd">            'TGCAT'</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="n">Sequence</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="o">.</span><span class="n">complement</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sequence</span><span class="p">),</span> <span class="n">alphabet</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_derive</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="o">.</span><span class="n">complement</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sequence</span><span class="p">))</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">reverse_complement</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Sequence"</span><span class="p">:</span>
@@ -1548,7 +1654,7 @@
 <span class="sd">            &gt;&gt;&gt; s.reverse_complement.sequence == s.reverse.complement.sequence == s.complement.reverse.sequence</span>
 <span class="sd">            True</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="n">Sequence</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="o">.</span><span class="n">complement</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sequence</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]),</span> <span class="n">alphabet</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_derive</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="o">.</span><span class="n">complement</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sequence</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">amino_acids</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Sequence"</span><span class="p">:</span>
@@ -1600,7 +1706,7 @@
         <span class="n">lines</span> <span class="o">=</span> <span class="n">string</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
         <span class="n">header</span> <span class="o">=</span> <span class="n">lines</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">:]</span>
         <span class="n">sequence</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
-        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">sequence</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_from_guess</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">sequence</span><span class="p">,</span> <span class="n">_guess_alphabet</span><span class="p">([</span><span class="n">sequence</span><span class="p">],</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="ow">or</span> <span class="n">alphabets</span><span class="o">.</span><span class="n">DNA</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Sequence.to_fasta">
@@ -1646,24 +1752,28 @@
 <span class="sd">        string (str): fasta or json formatted string</span>
 <span class="sd">        filename (str): fasta or json filename</span>
 <span class="sd">        filetype (str): ``"fasta"`` or ``"json"``</span>
+<span class="sd">        alphabet (Optional[Alphabet]): Alphabet of the sequences. Guessed from all sequences when not given.</span>
 
 <span class="sd">    Raises:</span>
 <span class="sd">        ValueError: If ``filetype`` is not supported</span>
 <span class="sd">    """</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">string</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">filetype</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">string</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">filetype</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">alphabet</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Alphabet</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">assert</span> <span class="nb">bool</span><span class="p">(</span><span class="n">string</span><span class="p">)</span> <span class="o">^</span> <span class="nb">bool</span><span class="p">(</span><span class="n">filename</span><span class="p">),</span> <span class="s2">"Must specify exactly one of string or filename"</span>  <span class="c1"># exclusive OR</span>
         <span class="k">if</span> <span class="n">filename</span><span class="p">:</span>
             <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">filename</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">filehandle</span><span class="p">:</span>
                 <span class="n">string</span> <span class="o">=</span> <span class="n">filehandle</span><span class="o">.</span><span class="n">read</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">string</span> <span class="o">=</span> <span class="n">string</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span> <span class="o">=</span> <span class="n">alphabet</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_iterator</span> <span class="o">=</span> <span class="kc">None</span>
 
         <span class="k">if</span> <span class="n">filetype</span> <span class="o">==</span> <span class="s2">"fasta"</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_iter</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fasta_iter</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_records</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fasta_records</span>
         <span class="k">elif</span> <span class="n">filetype</span> <span class="o">==</span> <span class="s2">"json"</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_iter</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_json_iter</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_records</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_json_records</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'filetype "</span><span class="si">{</span><span class="n">filetype</span><span class="si">}</span><span class="s1">" is not supported'</span><span class="p">)</span>
 
@@ -1673,7 +1783,10 @@
 <span class="sd">        Yields:</span>
 <span class="sd">            Sequence: Next sequence</span>
 <span class="sd">        """</span>
-        <span class="k">yield from</span> <span class="bp">self</span><span class="o">.</span><span class="n">_iter</span><span class="p">()</span>
+        <span class="n">records</span><span class="p">,</span> <span class="n">alphabet</span><span class="p">,</span> <span class="n">guessed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_load</span><span class="p">()</span>
+        <span class="n">make_sequence</span> <span class="o">=</span> <span class="n">Sequence</span><span class="o">.</span><span class="n">_from_guess</span> <span class="k">if</span> <span class="n">guessed</span> <span class="k">else</span> <span class="n">Sequence</span>
+        <span class="k">for</span> <span class="n">header</span><span class="p">,</span> <span class="n">sequence</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+            <span class="k">yield</span> <span class="n">make_sequence</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">sequence</span><span class="p">,</span> <span class="n">alphabet</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__next__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Next sequence</span>
@@ -1682,24 +1795,41 @@
 <span class="sd">            Sequence: Next sequence</span>
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_iterator</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_iterator</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_iter</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_iterator</span> <span class="o">=</span> <span class="nb">iter</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="k">return</span> <span class="nb">next</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_iterator</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_fasta_iter</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Sequence</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_load</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span> <span class="n">Alphabet</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""All records, their alphabet, and whether the alphabet was guessed"""</span>
+        <span class="n">records</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_records</span><span class="p">())</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">records</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="p">,</span> <span class="kc">False</span>
+        <span class="n">guess</span> <span class="o">=</span> <span class="n">_guess_alphabet</span><span class="p">((</span><span class="n">sequence</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">sequence</span> <span class="ow">in</span> <span class="n">records</span><span class="p">),</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">records</span><span class="p">,</span> <span class="n">guess</span> <span class="ow">or</span> <span class="n">alphabets</span><span class="o">.</span><span class="n">DNA</span><span class="p">,</span> <span class="kc">True</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fasta_records</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">string</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"&gt;"</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">FastaParseError</span><span class="p">(</span>
                 <span class="s1">'First character in fasta format</span><span class="se">\</span>
 <span class="s1">                 must be "&gt;"'</span>
             <span class="p">)</span>
-        <span class="n">fasta_iter</span> <span class="o">=</span> <span class="p">(</span><span class="n">x</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">groupby</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">string</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">),</span> <span class="k">lambda</span> <span class="n">line</span><span class="p">:</span> <span class="n">line</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"&gt;"</span><span class="p">))</span>
-        <span class="k">for</span> <span class="n">header</span> <span class="ow">in</span> <span class="n">fasta_iter</span><span class="p">:</span>
-            <span class="n">header</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">header</span><span class="p">)[</span><span class="mi">1</span><span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-            <span class="n">seq</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">next</span><span class="p">(</span><span class="n">fasta_iter</span><span class="p">))</span>
-            <span class="k">yield</span> <span class="n">Sequence</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">seq</span><span class="p">)</span>
+        <span class="n">records</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">string</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">line</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"&gt;"</span><span class="p">:</span>
+                <span class="n">records</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">line</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="p">[]))</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">records</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+        <span class="n">empty</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">header</span><span class="p">,</span> <span class="n">lines</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+            <span class="n">sequence</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">sequence</span><span class="p">:</span>
+                <span class="n">empty</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">header</span><span class="p">)</span>
+            <span class="k">yield</span> <span class="n">header</span><span class="p">,</span> <span class="n">sequence</span>
+        <span class="k">if</span> <span class="n">empty</span><span class="p">:</span>
+            <span class="n">warn</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">empty</span><span class="p">)</span><span class="si">}</span><span class="s2"> empty sequence(s): </span><span class="si">{</span><span class="n">_summarise</span><span class="p">(</span><span class="n">empty</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_json_iter</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Sequence</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_json_records</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
         <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">string</span><span class="p">):</span>
-            <span class="k">yield</span> <span class="n">Sequence</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">"header"</span><span class="p">],</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"sequence"</span><span class="p">])</span></div>
+            <span class="k">yield</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"header"</span><span class="p">],</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"sequence"</span><span class="p">]</span></div>
 
 
 
@@ -1720,6 +1850,7 @@
 <span class="sd">        filename (str): fasta or json filename</span>
 <span class="sd">        filetype (str): ``"fasta"`` or ``"json"``</span>
 <span class="sd">        batchsize (int): Number of sequences per batch</span>
+<span class="sd">        alphabet (Optional[Alphabet]): Alphabet of the sequences. Guessed from all sequences when not given.</span>
 <span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
@@ -1728,8 +1859,9 @@
         <span class="n">filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">filetype</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">batchsize</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
+        <span class="n">alphabet</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Alphabet</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">string</span><span class="p">,</span> <span class="n">filename</span><span class="p">,</span> <span class="n">filetype</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">string</span><span class="p">,</span> <span class="n">filename</span><span class="p">,</span> <span class="n">filetype</span><span class="p">,</span> <span class="n">alphabet</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">batchsize</span> <span class="o">=</span> <span class="n">batchsize</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterable</span><span class="p">[</span><span class="s2">"SequenceCollection"</span><span class="p">]:</span>
@@ -1738,14 +1870,9 @@
 <span class="sd">        Yields:</span>
 <span class="sd">            SequenceCollection: Next batch</span>
 <span class="sd">        """</span>
-        <span class="n">batch</span> <span class="o">=</span> <span class="n">SequenceCollection</span><span class="p">()</span>
-        <span class="k">for</span> <span class="n">seq</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_iter</span><span class="p">():</span>
-            <span class="n">batch</span><span class="p">[</span><span class="n">seq</span><span class="o">.</span><span class="n">header</span><span class="p">]</span> <span class="o">=</span> <span class="n">seq</span><span class="o">.</span><span class="n">sequence</span>
-            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">batchsize</span><span class="p">:</span>
-                <span class="k">yield</span> <span class="n">batch</span>
-                <span class="n">batch</span> <span class="o">=</span> <span class="n">SequenceCollection</span><span class="p">()</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">):</span>
-            <span class="k">yield</span> <span class="n">batch</span>
+        <span class="n">records</span><span class="p">,</span> <span class="n">alphabet</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_load</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">records</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">batchsize</span><span class="p">):</span>
+            <span class="k">yield</span> <span class="n">SequenceCollection</span><span class="o">.</span><span class="n">_from_records</span><span class="p">(</span><span class="n">records</span><span class="p">[</span><span class="n">start</span> <span class="p">:</span> <span class="n">start</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">batchsize</span><span class="p">],</span> <span class="n">alphabet</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__next__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"SequenceCollection"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Next batch</span>
@@ -1778,11 +1905,10 @@
             <span class="n">key</span> <span class="o">=</span> <span class="nb">range</span><span class="p">(</span><span class="o">*</span><span class="n">key</span><span class="o">.</span><span class="n">indices</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sequence_collection</span><span class="p">)))</span>
         <span class="k">elif</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SequenceIndex key must be of type f</span><span class="si">{</span><span class="n">SequenceIndexKey</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-        <span class="n">new_seq_col</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence_collection</span><span class="o">.</span><span class="vm">__class__</span><span class="p">()</span>
-        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">key</span><span class="p">:</span>
-            <span class="n">header</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence_collection</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
-            <span class="n">new_seq_col</span><span class="p">[</span><span class="n">header</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence_collection</span><span class="p">[</span><span class="n">header</span><span class="p">]</span><span class="o">.</span><span class="n">sequence</span>
-        <span class="k">return</span> <span class="n">new_seq_col</span>
+        <span class="n">collection</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence_collection</span>
+        <span class="n">headers</span> <span class="o">=</span> <span class="n">collection</span><span class="o">.</span><span class="n">headers</span>
+        <span class="n">selected</span> <span class="o">=</span> <span class="p">[</span><span class="n">headers</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">key</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">collection</span><span class="o">.</span><span class="n">_copy_with</span><span class="p">((</span><span class="n">header</span><span class="p">,</span> <span class="n">collection</span><span class="o">.</span><span class="n">_get</span><span class="p">(</span><span class="n">header</span><span class="p">))</span> <span class="k">for</span> <span class="n">header</span> <span class="ow">in</span> <span class="n">selected</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="AbstractSequenceCollection">
@@ -1790,42 +1916,167 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">AbstractSequenceCollection</span><span class="p">(</span><span class="n">metaclass</span><span class="o">=</span><span class="n">ABCMeta</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""(Partially) abstract base class for sequence collections.</span>
 
-<span class="sd">    Subclasses implement storage: ``__setitem__``, ``__getitem__``, ``__delitem__``, :meth:`pop`, :attr:`headers`</span>
-<span class="sd">    and :attr:`n_seqs`. All other methods (reading and writing fasta and json, iteration, indexing with</span>
+<span class="sd">    Subclasses implement storage of sequence strings: ``_get``, ``_set``, ``_set_all``, ``__delitem__``,</span>
+<span class="sd">    :attr:`headers` and :attr:`n_seqs`. All other methods (reading and writing fasta and json, iteration, indexing with</span>
 <span class="sd">    :attr:`iloc`, renaming) build on these.</span>
 
 <span class="sd">    Sequences are stored by header, and indexing with a header returns a :class:`Sequence`. Setting a header that</span>
-<span class="sd">    already exists does not overwrite the existing sequence: the new sequence gets a unique header (``header_1``,</span>
-<span class="sd">    ``header_2``, ...) and a warning is issued.</span>
+<span class="sd">    already exists replaces the sequence. All sequences share one alphabet. Duplicate headers and characters outside</span>
+<span class="sd">    the alphabet raise an error, but in files they are accepted with a warning: duplicates are renamed to unique</span>
+<span class="sd">    headers (``header_1``, ``header_2``, ...).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sequences (Optional[Iterable[Union[Sequence, Tuple[str, str]]]]): Sequences, or (header, sequence) tuples</span>
+<span class="sd">        sequence_annotation (Optional[SequenceAnnotation]): Annotation of the sequences</span>
+<span class="sd">        alphabet (Optional[Alphabet]): Alphabet of all sequences. Guessed from the first sequences when not given.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If there are duplicate headers, conflicting alphabets, or characters outside the alphabet</span>
 <span class="sd">    """</span>
 
-    <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">sequences</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="n">Sequence</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">sequences</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="n">Sequence</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">sequence_annotation</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"SequenceAnnotation"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">alphabet</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Alphabet</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
-            <span class="p">(</span><span class="s2">"Classes extending from AbstractSequenceCollection should "</span> <span class="s2">"implement __init__ method"</span><span class="p">)</span>
-        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_alphabet</span> <span class="o">=</span> <span class="n">alphabet</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sequence_annotation</span> <span class="o">=</span> <span class="n">sequence_annotation</span>
+        <span class="n">records</span><span class="p">,</span> <span class="n">explicit_alphabets</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">seq</span> <span class="ow">in</span> <span class="n">sequences</span> <span class="ow">or</span> <span class="p">():</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">seq</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">):</span>
+                <span class="n">records</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">seq</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="n">seq</span><span class="o">.</span><span class="n">sequence</span><span class="p">))</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">seq</span><span class="o">.</span><span class="n">_guessed</span><span class="p">:</span>
+                    <span class="n">explicit_alphabets</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">seq</span><span class="o">.</span><span class="n">alphabet</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">header</span><span class="p">,</span> <span class="n">sequence</span> <span class="o">=</span> <span class="n">seq</span>
+                <span class="n">records</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">header</span><span class="p">,</span> <span class="n">sequence</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_unique</span><span class="p">(</span><span class="n">header</span> <span class="k">for</span> <span class="n">header</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">records</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_alphabet</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_alphabet</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">explicit_alphabets</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_all</span><span class="p">(</span><span class="n">records</span><span class="p">)</span>
 
     <span class="nd">@abstractmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__setitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">seq</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
-            <span class="p">(</span><span class="s2">"Classes extending from AbstractSequenceCollection should "</span> <span class="s2">"implement __setitem__ method"</span><span class="p">)</span>
-        <span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Sequence string of a header"""</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Classes extending from AbstractSequenceCollection should implement _get method"</span><span class="p">)</span>
 
     <span class="nd">@abstractmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
-            <span class="p">(</span><span class="s2">"Classes extending from AbstractSequenceCollection should "</span> <span class="s2">"implement __getitem__ method"</span><span class="p">)</span>
-        <span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_set</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Add a sequence string, or replace it without changing its position"""</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Classes extending from AbstractSequenceCollection should implement _set method"</span><span class="p">)</span>
+
+    <span class="nd">@abstractmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_set_all</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">records</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Replace all contents by (header, sequence) tuples with unique headers"""</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Classes extending from AbstractSequenceCollection should implement _set_all method"</span><span class="p">)</span>
 
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__delitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
             <span class="p">(</span><span class="s2">"Classes extending from AbstractSequenceCollection should "</span> <span class="s2">"implement __delitem__ method"</span><span class="p">)</span>
         <span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_unique</span><span class="p">(</span><span class="n">headers</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">duplicates</span> <span class="o">=</span> <span class="p">[</span><span class="n">header</span> <span class="k">for</span> <span class="n">header</span><span class="p">,</span> <span class="n">count</span> <span class="ow">in</span> <span class="n">Counter</span><span class="p">(</span><span class="n">headers</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">count</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">duplicates</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Duplicate headers: </span><span class="si">{</span><span class="n">_summarise</span><span class="p">(</span><span class="n">duplicates</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_alphabet</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">records</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span> <span class="n">explicit_alphabets</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Alphabet</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Alphabet</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Alphabet of the collection after adding records. Raises if they do not fit, does not change anything."""</span>
+        <span class="k">for</span> <span class="n">header</span><span class="p">,</span> <span class="n">sequence</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">sequence</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Sequence "</span><span class="si">{</span><span class="n">header</span><span class="si">}</span><span class="s1">" must be a str, not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">sequence</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+        <span class="n">alphabet</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_alphabet</span>
+        <span class="k">for</span> <span class="n">explicit_alphabet</span> <span class="ow">in</span> <span class="n">explicit_alphabets</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">alphabet</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">alphabet</span> <span class="o">=</span> <span class="n">explicit_alphabet</span>
+            <span class="k">if</span> <span class="n">explicit_alphabet</span> <span class="o">!=</span> <span class="n">alphabet</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Cannot add </span><span class="si">{</span><span class="n">explicit_alphabet</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> sequences to </span><span class="si">{</span><span class="n">alphabet</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> sequences. "</span>
+                    <span class="s2">"Use alphabet= to set the alphabet of a collection."</span>
+                <span class="p">)</span>
+        <span class="k">if</span> <span class="n">alphabet</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">alphabet</span> <span class="o">=</span> <span class="n">_guess_alphabet</span><span class="p">((</span><span class="n">sequence</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">sequence</span> <span class="ow">in</span> <span class="n">records</span><span class="p">),</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">alphabet</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">header</span><span class="p">,</span> <span class="n">sequence</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+                <span class="n">unknown</span> <span class="o">=</span> <span class="n">alphabet</span><span class="o">.</span><span class="n">_unknown_characters</span><span class="p">(</span><span class="n">sequence</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s1">'Sequence "</span><span class="si">{</span><span class="n">header</span><span class="si">}</span><span class="s1">" has characters that are not in the </span><span class="si">{</span><span class="n">alphabet</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s1"> alphabet: </span><span class="si">{</span><span class="n">unknown</span><span class="si">}</span><span class="s1">. '</span>
+                        <span class="s2">"Use alphabet= to set the alphabet of a collection."</span>
+                    <span class="p">)</span>
+        <span class="k">return</span> <span class="n">alphabet</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_from_records</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">:</span> <span class="n">SequenceType</span><span class="p">,</span> <span class="n">records</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span> <span class="n">alphabet</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Alphabet</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SequenceType</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Collection of records from a file: problems are fixed with a warning"""</span>
+        <span class="n">taken</span> <span class="o">=</span> <span class="p">{</span><span class="n">header</span> <span class="k">for</span> <span class="n">header</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">records</span><span class="p">}</span>
+        <span class="n">seen</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="n">modifiers</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">()</span>
+        <span class="n">duplicates</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">unique_records</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">header</span><span class="p">,</span> <span class="n">sequence</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+            <span class="n">unique_header</span> <span class="o">=</span> <span class="n">header</span>
+            <span class="k">if</span> <span class="n">header</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+                <span class="n">duplicates</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">header</span><span class="p">)</span>
+                <span class="k">while</span> <span class="n">unique_header</span> <span class="ow">in</span> <span class="n">taken</span><span class="p">:</span>
+                    <span class="n">modifiers</span><span class="p">[</span><span class="n">header</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+                    <span class="n">unique_header</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">header</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">modifiers</span><span class="p">[</span><span class="n">header</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+                <span class="n">taken</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">unique_header</span><span class="p">)</span>
+            <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">header</span><span class="p">)</span>
+            <span class="n">unique_records</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">unique_header</span><span class="p">,</span> <span class="n">sequence</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">duplicates</span><span class="p">:</span>
+            <span class="n">warn</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Renamed </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">duplicates</span><span class="p">)</span><span class="si">}</span><span class="s2"> duplicate header(s), the sequences will not be written with their original "</span>
+                <span class="sa">f</span><span class="s2">"header: </span><span class="si">{</span><span class="n">_summarise</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">duplicates</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+            <span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">alphabet</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">alphabet</span> <span class="o">=</span> <span class="n">_guess_alphabet</span><span class="p">((</span><span class="n">sequence</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">sequence</span> <span class="ow">in</span> <span class="n">unique_records</span><span class="p">),</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">alphabet</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">outliers</span> <span class="o">=</span> <span class="p">[</span><span class="n">header</span> <span class="k">for</span> <span class="n">header</span><span class="p">,</span> <span class="n">sequence</span> <span class="ow">in</span> <span class="n">unique_records</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">alphabet</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">sequence</span><span class="p">)]</span>
+            <span class="k">if</span> <span class="n">outliers</span><span class="p">:</span>
+                <span class="n">warn</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">outliers</span><span class="p">)</span><span class="si">}</span><span class="s2"> sequence(s) have characters that are not in the </span><span class="si">{</span><span class="n">alphabet</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> alphabet: "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_summarise</span><span class="p">(</span><span class="n">outliers</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                    <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+                <span class="p">)</span>
+        <span class="n">collection</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span><span class="n">alphabet</span><span class="o">=</span><span class="n">alphabet</span><span class="p">)</span>
+        <span class="n">collection</span><span class="o">.</span><span class="n">_set_all</span><span class="p">(</span><span class="n">unique_records</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">collection</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_copy_with</span><span class="p">(</span><span class="bp">self</span><span class="p">:</span> <span class="n">SequenceType</span><span class="p">,</span> <span class="n">records</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="n">SequenceType</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""New collection with the same alphabet and already validated sequences"""</span>
+        <span class="n">records</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">records</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_unique</span><span class="p">(</span><span class="n">header</span> <span class="k">for</span> <span class="n">header</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">records</span><span class="p">)</span>
+        <span class="n">new_collection</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="p">(</span><span class="n">alphabet</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="p">)</span>
+        <span class="n">new_collection</span><span class="o">.</span><span class="n">_set_all</span><span class="p">(</span><span class="n">records</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">new_collection</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">alphabet</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Alphabet</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Alphabet of all sequences, ``None`` if there are no sequences to guess it from yet"""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_alphabet</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">Sequence</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get</span><span class="p">(</span><span class="n">header</span><span class="p">),</span> <span class="n">alphabet</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__setitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">seq</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">explicit_alphabets</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">seq</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">seq</span><span class="o">.</span><span class="n">header</span> <span class="o">!=</span> <span class="n">header</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Cannot store a sequence with header "</span><span class="si">{</span><span class="n">seq</span><span class="o">.</span><span class="n">header</span><span class="si">}</span><span class="s1">" as "</span><span class="si">{</span><span class="n">header</span><span class="si">}</span><span class="s1">"'</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">seq</span><span class="o">.</span><span class="n">_guessed</span><span class="p">:</span>
+                <span class="n">explicit_alphabets</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">seq</span><span class="o">.</span><span class="n">alphabet</span><span class="p">)</span>
+            <span class="n">seq</span> <span class="o">=</span> <span class="n">seq</span><span class="o">.</span><span class="n">sequence</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_alphabet</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_alphabet</span><span class="p">([(</span><span class="n">header</span><span class="p">,</span> <span class="n">seq</span><span class="p">)],</span> <span class="n">explicit_alphabets</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">seq</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Sequence</span><span class="p">]:</span>
         <span class="k">for</span> <span class="n">header</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="p">:</span>
@@ -1835,9 +2086,11 @@
         <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__add__</span><span class="p">(</span><span class="bp">self</span><span class="p">:</span> <span class="n">SequenceType</span><span class="p">,</span> <span class="n">other</span><span class="p">:</span> <span class="n">SequenceType</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SequenceType</span><span class="p">:</span>
-        <span class="n">new_collection</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__class__</span><span class="p">()</span>
-        <span class="k">for</span> <span class="n">seq</span> <span class="ow">in</span> <span class="n">chain</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">):</span>
-            <span class="n">new_collection</span><span class="p">[</span><span class="n">seq</span><span class="o">.</span><span class="n">header</span><span class="p">]</span> <span class="o">=</span> <span class="n">seq</span><span class="o">.</span><span class="n">sequence</span>
+        <span class="k">if</span> <span class="kc">None</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="p">,</span> <span class="n">other</span><span class="o">.</span><span class="n">alphabet</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span> <span class="o">!=</span> <span class="n">other</span><span class="o">.</span><span class="n">alphabet</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Cannot add </span><span class="si">{</span><span class="n">other</span><span class="o">.</span><span class="n">alphabet</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> sequences to </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> sequences"</span><span class="p">)</span>
+        <span class="n">records</span> <span class="o">=</span> <span class="p">[(</span><span class="n">header</span><span class="p">,</span> <span class="n">seqs</span><span class="o">.</span><span class="n">_get</span><span class="p">(</span><span class="n">header</span><span class="p">))</span> <span class="k">for</span> <span class="n">seqs</span> <span class="ow">in</span> <span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">other</span><span class="p">)</span> <span class="k">for</span> <span class="n">header</span> <span class="ow">in</span> <span class="n">seqs</span><span class="o">.</span><span class="n">headers</span><span class="p">]</span>
+        <span class="n">new_collection</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_copy_with</span><span class="p">(</span><span class="n">records</span><span class="p">)</span>
+        <span class="n">new_collection</span><span class="o">.</span><span class="n">_alphabet</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span> <span class="ow">or</span> <span class="n">other</span><span class="o">.</span><span class="n">alphabet</span>
         <span class="k">return</span> <span class="n">new_collection</span>
 
     <span class="nd">@property</span>
@@ -1873,7 +2126,7 @@
 <span class="sd">        Returns:</span>
 <span class="sd">            List[str]: list of sequences</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="p">[</span><span class="bp">self</span><span class="p">[</span><span class="n">header</span><span class="p">]</span><span class="o">.</span><span class="n">sequence</span> <span class="k">for</span> <span class="n">header</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="p">]</span>
+        <span class="k">return</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_get</span><span class="p">(</span><span class="n">header</span><span class="p">)</span> <span class="k">for</span> <span class="n">header</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="p">]</span>
 
     <span class="nd">@property</span>
     <span class="nd">@abstractmethod</span>
@@ -1890,19 +2143,19 @@
 <div class="viewcode-block" id="AbstractSequenceCollection.from_sequence_iter">
 <a class="viewcode-back" href="../../api/sequences.html#picea.AbstractSequenceCollection.from_sequence_iter">[docs]</a>
     <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">from_sequence_iter</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">sequence_iter</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Sequence</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="s2">"SequenceCollection"</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_sequence_iter</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span> <span class="n">sequence_iter</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Sequence</span><span class="p">],</span> <span class="n">alphabet</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Alphabet</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"SequenceCollection"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Create a collection from :class:`Sequence` objects</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            sequence_iter (Iterable[Sequence]): Sequences</span>
+<span class="sd">            alphabet (Optional[Alphabet]): Alphabet of all sequences</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            New collection of the class this method is called on</span>
 <span class="sd">        """</span>
-        <span class="n">sequencecollection</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">()</span>
-        <span class="k">for</span> <span class="n">seq</span> <span class="ow">in</span> <span class="n">sequence_iter</span><span class="p">:</span>
-            <span class="n">sequencecollection</span><span class="p">[</span><span class="n">seq</span><span class="o">.</span><span class="n">header</span><span class="p">]</span> <span class="o">=</span> <span class="n">seq</span><span class="o">.</span><span class="n">sequence</span>
-        <span class="k">return</span> <span class="n">sequencecollection</span></div>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">sequence_iter</span><span class="p">,</span> <span class="n">alphabet</span><span class="o">=</span><span class="n">alphabet</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AbstractSequenceCollection.from_fasta">
@@ -1912,6 +2165,7 @@
         <span class="bp">cls</span><span class="p">,</span>
         <span class="n">filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">string</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">alphabet</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Alphabet</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"SequenceCollection"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Read a fasta formatted file or string. Exactly one of ``filename`` or ``string`` must be given.</span>
 
@@ -1923,15 +2177,13 @@
 <span class="sd">        Args:</span>
 <span class="sd">            filename (str): fasta filename</span>
 <span class="sd">            string (str): fasta formatted string</span>
+<span class="sd">            alphabet (Optional[Alphabet]): Alphabet of all sequences. Guessed from all sequences when not given.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            New collection of the class this method is called on</span>
 <span class="sd">        """</span>
-        <span class="n">sequencecollection</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">()</span>
-
-        <span class="k">for</span> <span class="n">seq</span> <span class="ow">in</span> <span class="n">SequenceReader</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="n">string</span><span class="p">,</span> <span class="n">filename</span><span class="o">=</span><span class="n">filename</span><span class="p">,</span> <span class="n">filetype</span><span class="o">=</span><span class="s2">"fasta"</span><span class="p">):</span>
-            <span class="n">sequencecollection</span><span class="p">[</span><span class="n">seq</span><span class="o">.</span><span class="n">header</span><span class="p">]</span> <span class="o">=</span> <span class="n">seq</span><span class="o">.</span><span class="n">sequence</span>
-        <span class="k">return</span> <span class="n">sequencecollection</span></div>
+        <span class="n">reader</span> <span class="o">=</span> <span class="n">SequenceReader</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="n">string</span><span class="p">,</span> <span class="n">filename</span><span class="o">=</span><span class="n">filename</span><span class="p">,</span> <span class="n">filetype</span><span class="o">=</span><span class="s2">"fasta"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_from_records</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">reader</span><span class="o">.</span><span class="n">_records</span><span class="p">()),</span> <span class="n">alphabet</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AbstractSequenceCollection.to_fasta">
@@ -1951,23 +2203,22 @@
 <div class="viewcode-block" id="AbstractSequenceCollection.from_json">
 <a class="viewcode-back" href="../../api/sequences.html#picea.AbstractSequenceCollection.from_json">[docs]</a>
     <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">from_json</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">filename</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">string</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"SequenceCollection"</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_json</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span> <span class="n">filename</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">string</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">alphabet</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Alphabet</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"SequenceCollection"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Read a json formatted file or string, as written by :meth:`to_json`. Exactly one of ``filename`` or</span>
 <span class="sd">        ``string`` must be given.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            filename (Optional[str]): json filename</span>
 <span class="sd">            string (Optional[str]): json formatted string: a list of objects with ``header`` and ``sequence`` keys</span>
+<span class="sd">            alphabet (Optional[Alphabet]): Alphabet of all sequences. Guessed from all sequences when not given.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            New collection of the class this method is called on</span>
 <span class="sd">        """</span>
-        <span class="n">sequencecollection</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">()</span>
-
-        <span class="k">for</span> <span class="n">seq</span> <span class="ow">in</span> <span class="n">SequenceReader</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="n">string</span><span class="p">,</span> <span class="n">filename</span><span class="o">=</span><span class="n">filename</span><span class="p">,</span> <span class="n">filetype</span><span class="o">=</span><span class="s2">"json"</span><span class="p">):</span>
-            <span class="n">sequencecollection</span><span class="p">[</span><span class="n">seq</span><span class="o">.</span><span class="n">header</span><span class="p">]</span> <span class="o">=</span> <span class="n">seq</span><span class="o">.</span><span class="n">sequence</span>
-
-        <span class="k">return</span> <span class="n">sequencecollection</span></div>
+        <span class="n">reader</span> <span class="o">=</span> <span class="n">SequenceReader</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="n">string</span><span class="p">,</span> <span class="n">filename</span><span class="o">=</span><span class="n">filename</span><span class="p">,</span> <span class="n">filetype</span><span class="o">=</span><span class="s2">"json"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_from_records</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">reader</span><span class="o">.</span><span class="n">_records</span><span class="p">()),</span> <span class="n">alphabet</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AbstractSequenceCollection.to_json">
@@ -1987,7 +2238,6 @@
 
 <div class="viewcode-block" id="AbstractSequenceCollection.pop">
 <a class="viewcode-back" href="../../api/sequences.html#picea.AbstractSequenceCollection.pop">[docs]</a>
-    <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">pop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Remove a sequence from the collection and return it</span>
 
@@ -2000,7 +2250,9 @@
 <span class="sd">        Raises:</span>
 <span class="sd">            KeyError: If there is no sequence with this header</span>
 <span class="sd">        """</span>
-        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"Classes extending from AbstractSequenceCollection should implement pop method"</span><span class="p">)</span></div>
+        <span class="n">sequence</span> <span class="o">=</span> <span class="bp">self</span><span class="p">[</span><span class="n">header</span><span class="p">]</span>
+        <span class="k">del</span> <span class="bp">self</span><span class="p">[</span><span class="n">header</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">sequence</span></div>
 
 
 <div class="viewcode-block" id="AbstractSequenceCollection.add">
@@ -2010,14 +2262,23 @@
 
 <span class="sd">        Args:</span>
 <span class="sd">            seq (Sequence): Sequence to add</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If the header already exists, or the sequence does not fit the alphabet of the collection</span>
 <span class="sd">        """</span>
-        <span class="bp">self</span><span class="p">[</span><span class="n">seq</span><span class="o">.</span><span class="n">header</span><span class="p">]</span> <span class="o">=</span> <span class="n">seq</span><span class="o">.</span><span class="n">sequence</span></div>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_get</span><span class="p">(</span><span class="n">seq</span><span class="o">.</span><span class="n">header</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+            <span class="bp">self</span><span class="p">[</span><span class="n">seq</span><span class="o">.</span><span class="n">header</span><span class="p">]</span> <span class="o">=</span> <span class="n">seq</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Header "</span><span class="si">{</span><span class="n">seq</span><span class="o">.</span><span class="n">header</span><span class="si">}</span><span class="s1">" already exists'</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AbstractSequenceCollection.modify_inplace">
 <a class="viewcode-back" href="../../api/sequences.html#picea.AbstractSequenceCollection.modify_inplace">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">modify_inplace</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">mod_func</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Change headers and/or sequences in place by calling ``mod_func`` on every sequence</span>
+<span class="w">        </span><span class="sd">"""Change headers and/or sequences in place by calling ``mod_func`` on every sequence. Nothing is</span>
+<span class="sd">        changed if there is an error.</span>
 
 <span class="sd">        Examples:</span>
 <span class="sd">            &gt;&gt;&gt; seqs = SequenceCollection.from_fasta(string='&gt;a\\nacgt\\n&gt;b\\nggcc')</span>
@@ -2028,11 +2289,20 @@
 <span class="sd">        Args:</span>
 <span class="sd">            mod_func (Callable[[str, str], tuple[str, str]]): Function that takes a header and a sequence string, and</span>
 <span class="sd">                returns a new header and sequence string</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If the new headers are not unique, or a changed sequence does not fit the alphabet</span>
 <span class="sd">        """</span>
+        <span class="n">records</span><span class="p">,</span> <span class="n">changed</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">header</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="p">:</span>
-            <span class="n">s</span><span class="p">:</span> <span class="n">Sequence</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">header</span><span class="p">)</span>
-            <span class="n">new_header</span><span class="p">,</span> <span class="n">new_sequence</span> <span class="o">=</span> <span class="n">mod_func</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">sequence</span><span class="p">)</span>
-            <span class="bp">self</span><span class="p">[</span><span class="n">new_header</span><span class="p">]</span> <span class="o">=</span> <span class="n">new_sequence</span></div>
+            <span class="n">sequence</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get</span><span class="p">(</span><span class="n">header</span><span class="p">)</span>
+            <span class="n">new_header</span><span class="p">,</span> <span class="n">new_sequence</span> <span class="o">=</span> <span class="n">mod_func</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">sequence</span><span class="p">)</span>
+            <span class="n">records</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">new_header</span><span class="p">,</span> <span class="n">new_sequence</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">new_sequence</span> <span class="o">!=</span> <span class="n">sequence</span><span class="p">:</span>
+                <span class="n">changed</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">new_header</span><span class="p">,</span> <span class="n">new_sequence</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_unique</span><span class="p">(</span><span class="n">header</span> <span class="k">for</span> <span class="n">header</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">records</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_alphabet</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_alphabet</span><span class="p">(</span><span class="n">changed</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_all</span><span class="p">(</span><span class="n">records</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AbstractSequenceCollection.rename_inplace">
@@ -2048,10 +2318,16 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_summarise</span><span class="p">(</span><span class="n">headers</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">n_headers</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""First headers, for use in messages"""</span>
+    <span class="n">headers</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">headers</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s1">'"</span><span class="si">{</span><span class="n">header</span><span class="si">}</span><span class="s1">"'</span> <span class="k">for</span> <span class="n">header</span> <span class="ow">in</span> <span class="n">headers</span><span class="p">[:</span><span class="n">n_headers</span><span class="p">])</span> <span class="o">+</span> <span class="p">(</span><span class="s2">", ..."</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">headers</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">n_headers</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="SequenceCollection">
 <a class="viewcode-back" href="../../api/sequences.html#picea.SequenceCollection">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">SequenceCollection</span><span class="p">(</span><span class="n">AbstractSequenceCollection</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Collection of (unaligned) DNA or amino acid sequences</span>
+<span class="w">    </span><span class="sd">"""Collection of (unaligned) DNA, RNA or amino acid sequences</span>
 
 <span class="sd">    Examples:</span>
 <span class="sd">        &gt;&gt;&gt; seqs = SequenceCollection([('a', 'ACGT'), ('b', 'GGCCAA')])</span>
@@ -2061,35 +2337,19 @@
 <span class="sd">        'GGCCAA'</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        sequences (Iterable[Tuple[str, str]]): (header, sequence) tuples</span>
-<span class="sd">        sequence_annotation (SequenceAnnotation): Annotation of the sequences</span>
+<span class="sd">        sequences (Optional[Iterable[Union[Sequence, Tuple[str, str]]]]): Sequences, or (header, sequence) tuples</span>
+<span class="sd">        sequence_annotation (Optional[SequenceAnnotation]): Annotation of the sequences</span>
+<span class="sd">        alphabet (Optional[Alphabet]): Alphabet of all sequences. Guessed from the first sequences when not given.</span>
 <span class="sd">    """</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">:</span> <span class="s2">"SequenceCollection"</span><span class="p">,</span>
-        <span class="n">sequences</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">sequence_annotation</span><span class="p">:</span> <span class="s2">"SequenceAnnotation"</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">sequences</span><span class="p">:</span>
-            <span class="k">for</span> <span class="n">header</span><span class="p">,</span> <span class="n">sequence</span> <span class="ow">in</span> <span class="n">sequences</span><span class="p">:</span>
-                <span class="bp">self</span><span class="p">[</span><span class="n">header</span><span class="p">]</span> <span class="o">=</span> <span class="n">sequence</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">sequence_annotation</span> <span class="o">=</span> <span class="n">sequence_annotation</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="p">[</span><span class="n">header</span><span class="p">]</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__setitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">seq</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">header</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="p">:</span>
-            <span class="n">warn</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Turning duplicate header "</span><span class="si">{</span><span class="n">header</span><span class="si">}</span><span class="s1">" into unique header'</span><span class="p">)</span>
-            <span class="n">new_header</span> <span class="o">=</span> <span class="n">header</span>
-            <span class="n">modifier</span> <span class="o">=</span> <span class="mi">0</span>
-            <span class="k">while</span> <span class="n">new_header</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="p">:</span>
-                <span class="n">modifier</span> <span class="o">+=</span> <span class="mi">1</span>
-                <span class="n">new_header</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">header</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">modifier</span><span class="si">}</span><span class="s2">"</span>
-            <span class="n">header</span> <span class="o">=</span> <span class="n">new_header</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="p">[</span><span class="n">header</span><span class="p">]</span> <span class="o">=</span> <span class="n">seq</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_set</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="p">[</span><span class="n">header</span><span class="p">]</span> <span class="o">=</span> <span class="n">sequence</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">:</span>
-        <span class="n">sequence</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="p">[</span><span class="n">header</span><span class="p">]</span>
-        <span class="k">return</span> <span class="n">Sequence</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">sequence</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_set_all</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">records</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">records</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__delitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="p">[</span><span class="n">header</span><span class="p">]</span>
@@ -2131,14 +2391,7 @@
         <span class="k">if</span> <span class="n">process</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">method</span><span class="si">}</span><span class="s2"> exited with code </span><span class="si">{</span><span class="n">process</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">stderr</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="n">aligned_fasta</span> <span class="o">=</span> <span class="n">stdout</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-        <span class="k">return</span> <span class="n">MultipleSequenceAlignment</span><span class="o">.</span><span class="n">from_fasta</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="n">aligned_fasta</span><span class="p">)</span></div>
-
-
-<div class="viewcode-block" id="SequenceCollection.pop">
-<a class="viewcode-back" href="../../api/sequences.html#picea.SequenceCollection.pop">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">pop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">:</span>
-        <span class="n">sequence</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">header</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">Sequence</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">sequence</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="n">MultipleSequenceAlignment</span><span class="o">.</span><span class="n">from_fasta</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="n">aligned_fasta</span><span class="p">,</span> <span class="n">alphabet</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="p">)</span></div>
 </div>
 
 
@@ -2146,7 +2399,7 @@
 <div class="viewcode-block" id="MultipleSequenceAlignment">
 <a class="viewcode-back" href="../../api/sequences.html#picea.MultipleSequenceAlignment">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MultipleSequenceAlignment</span><span class="p">(</span><span class="n">SequenceCollection</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Collection of aligned DNA or amino acid sequences, stored as a numpy matrix with one row per sequence.</span>
+<span class="w">    </span><span class="sd">"""Collection of aligned DNA, RNA or amino acid sequences, stored as a numpy matrix with one row per sequence.</span>
 <span class="sd">    Sequences shorter than the alignment are padded with gaps (``-``) at the end.</span>
 
 <span class="sd">    Examples:</span>
@@ -2155,58 +2408,42 @@
 <span class="sd">        (2, 5)</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        sequences (Optional[Iterable[Sequence]]): Sequences</span>
+<span class="sd">        sequences (Optional[Iterable[Union[Sequence, Tuple[str, str]]]]): Sequences, or (header, sequence) tuples</span>
 <span class="sd">        sequence_annotation (Optional[SequenceAnnotation]): Annotation of the sequences</span>
+<span class="sd">        alphabet (Optional[Alphabet]): Alphabet of all sequences. Guessed from the first sequences when not given.</span>
 <span class="sd">    """</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">sequences</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="n">Sequence</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">sequence_annotation</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"SequenceAnnotation"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"uint8"</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">sequences</span><span class="p">:</span>
-            <span class="k">for</span> <span class="n">seq</span> <span class="ow">in</span> <span class="n">sequences</span><span class="p">:</span>
-                <span class="bp">self</span><span class="p">[</span><span class="n">seq</span><span class="o">.</span><span class="n">header</span><span class="p">]</span> <span class="o">=</span> <span class="n">seq</span><span class="o">.</span><span class="n">sequence</span>
-        <span class="c1"># if sequence_annotation:</span>
-        <span class="c1">#     sequence_annotation.sequence_collection = self</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">sequence_annotation</span> <span class="o">=</span> <span class="n">sequence_annotation</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span><span class="p">[</span><span class="n">header</span><span class="p">]]</span><span class="o">.</span><span class="n">tobytes</span><span class="p">()</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__setitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">seq</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">seq</span> <span class="o">=</span> <span class="n">seq</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">header</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span><span class="p">:</span>
-            <span class="n">warn</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Turning duplicate header "</span><span class="si">{</span><span class="n">header</span><span class="si">}</span><span class="s1">" into unique header'</span><span class="p">)</span>
-            <span class="n">new_header</span> <span class="o">=</span> <span class="n">header</span>
-            <span class="n">modifier</span> <span class="o">=</span> <span class="mi">0</span>
-            <span class="k">while</span> <span class="n">new_header</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span><span class="p">:</span>
-                <span class="n">modifier</span> <span class="o">+=</span> <span class="mi">1</span>
-                <span class="n">new_header</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">header</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">modifier</span><span class="si">}</span><span class="s2">"</span>
-            <span class="n">header</span> <span class="o">=</span> <span class="n">new_header</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_set</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">row</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">frombuffer</span><span class="p">(</span><span class="n">sequence</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"uint8"</span><span class="p">)</span>
         <span class="n">n_seq</span><span class="p">,</span> <span class="n">n_char</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="o">.</span><span class="n">shape</span>
-        <span class="k">if</span> <span class="n">n_seq</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="o">*</span><span class="n">seq</span><span class="p">]],</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"uint8"</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">len_diff</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">seq</span><span class="p">)</span> <span class="o">-</span> <span class="n">n_char</span>
+        <span class="n">is_new</span> <span class="o">=</span> <span class="n">header</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span>
+        <span class="n">n_seq</span> <span class="o">+=</span> <span class="n">is_new</span>
+        <span class="n">idx</span> <span class="o">=</span> <span class="n">n_seq</span> <span class="o">-</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">is_new</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span><span class="p">[</span><span class="n">header</span><span class="p">]</span>
+        <span class="c1"># an empty alignment has no columns to keep</span>
+        <span class="n">n_char</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">n_char</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">))</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span><span class="p">)</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+        <span class="n">new_collection</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="n">n_seq</span><span class="p">,</span> <span class="n">n_char</span><span class="p">),</span> <span class="nb">ord</span><span class="p">(</span><span class="s2">"-"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"uint8"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span><span class="p">:</span>
+            <span class="n">new_collection</span><span class="p">[:</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_seqs</span><span class="p">,</span> <span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_chars</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span>
+        <span class="n">new_collection</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">=</span> <span class="nb">ord</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span>
+        <span class="n">new_collection</span><span class="p">[</span><span class="n">idx</span><span class="p">,</span> <span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)]</span> <span class="o">=</span> <span class="n">row</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span> <span class="o">=</span> <span class="n">new_collection</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span><span class="p">[</span><span class="n">header</span><span class="p">]</span> <span class="o">=</span> <span class="n">idx</span>
 
-            <span class="n">filler1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="o">*</span><span class="sa">b</span><span class="s2">"-"</span><span class="p">]</span> <span class="o">*</span> <span class="n">len_diff</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"uint8"</span><span class="p">)</span>
-            <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hstack</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">filler1</span><span class="p">,</span> <span class="n">n_seq</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)))</span>
-
-            <span class="n">filler2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">*</span><span class="sa">b</span><span class="s2">"-"</span><span class="p">]</span> <span class="o">*</span> <span class="o">-</span><span class="n">len_diff</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"uint8"</span><span class="p">)</span>
-            <span class="n">new_row</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="o">*</span><span class="n">seq</span><span class="p">,</span> <span class="o">*</span><span class="n">filler2</span><span class="p">]],</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"uint8"</span><span class="p">)</span>
-
-            <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">((</span><span class="n">arr</span><span class="p">,</span> <span class="n">new_row</span><span class="p">))</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span> <span class="o">=</span> <span class="n">arr</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span><span class="p">[</span><span class="n">header</span><span class="p">]</span> <span class="o">=</span> <span class="n">n_seq</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_set_all</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">records</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">frombuffer</span><span class="p">(</span><span class="n">sequence</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"uint8"</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">sequence</span> <span class="ow">in</span> <span class="n">records</span><span class="p">]</span>
+        <span class="n">collection</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">),</span> <span class="nb">max</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">len</span><span class="p">,</span> <span class="n">rows</span><span class="p">),</span> <span class="n">default</span><span class="o">=</span><span class="mi">0</span><span class="p">)),</span> <span class="nb">ord</span><span class="p">(</span><span class="s2">"-"</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"uint8"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">rows</span><span class="p">):</span>
+            <span class="n">collection</span><span class="p">[</span><span class="n">idx</span><span class="p">,</span> <span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)]</span> <span class="o">=</span> <span class="n">row</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span> <span class="o">=</span> <span class="n">collection</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span> <span class="o">=</span> <span class="p">{</span><span class="n">header</span><span class="p">:</span> <span class="n">idx</span> <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">_</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">records</span><span class="p">)}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__delitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">header</span><span class="p">)</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">:</span>
-        <span class="n">idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span><span class="p">[</span><span class="n">header</span><span class="p">]</span>
-        <span class="n">n_chars</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-        <span class="n">sequence</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="sa">f</span><span class="s2">"S</span><span class="si">{</span><span class="n">n_chars</span><span class="si">}</span><span class="s2">"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span>
-        <span class="k">return</span> <span class="n">Sequence</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">sequence</span><span class="p">)</span>
+        <span class="n">del_idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">header</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span> <span class="o">=</span> <span class="p">{</span><span class="n">h</span><span class="p">:</span> <span class="p">(</span><span class="n">idx</span> <span class="k">if</span> <span class="n">idx</span> <span class="o">&lt;</span> <span class="n">del_idx</span> <span class="k">else</span> <span class="n">idx</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span><span class="p">,</span> <span class="n">idx</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="p">,</span> <span class="p">(</span><span class="n">del_idx</span><span class="p">,),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">headers</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
@@ -2229,8 +2466,8 @@
 <div class="viewcode-block" id="MultipleSequenceAlignment.to_nexus">
 <a class="viewcode-back" href="../../api/sequences.html#picea.MultipleSequenceAlignment.to_nexus">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">to_nexus</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Nexus ``data`` block with the alignment. The datatype is ``protein`` if any sequence is an amino acid</span>
-<span class="sd">        sequence, and ``dna`` otherwise.</span>
+<span class="w">        </span><span class="sd">"""Nexus ``data`` block with the alignment. The datatype (``protein``, ``rna`` or ``dna``) follows from the</span>
+<span class="sd">        alphabet.</span>
 
 <span class="sd">        Examples:</span>
 <span class="sd">            &gt;&gt;&gt; msa = MultipleSequenceAlignment.from_fasta(string='&gt;a\\nAC-GT\\n&gt;b\\nACCGT')</span>
@@ -2247,7 +2484,7 @@
 <span class="sd">        Returns:</span>
 <span class="sd">            str: Nexus formatted string</span>
 <span class="sd">        """</span>
-        <span class="n">datatype</span> <span class="o">=</span> <span class="s2">"protein"</span> <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">seq</span><span class="o">.</span><span class="n">alphabet</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"AminoAcid"</span> <span class="k">for</span> <span class="n">seq</span> <span class="ow">in</span> <span class="bp">self</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"dna"</span>
+        <span class="n">datatype</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">AminoAcid</span><span class="o">=</span><span class="s2">"protein"</span><span class="p">,</span> <span class="n">RNA</span><span class="o">=</span><span class="s2">"rna"</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span><span class="o">.</span><span class="n">name</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">alphabet</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"dna"</span><span class="p">)</span>
         <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
             <span class="s2">"begin data;"</span><span class="p">,</span>
             <span class="sa">f</span><span class="s2">"    dimensions ntax=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_seqs</span><span class="si">}</span><span class="s2"> nchar=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_chars</span><span class="si">}</span><span class="s2">;"</span><span class="p">,</span>
@@ -2258,18 +2495,6 @@
             <span class="s2">"end;"</span><span class="p">,</span>
         <span class="p">]</span>
         <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span></div>
-
-
-<div class="viewcode-block" id="MultipleSequenceAlignment.pop">
-<a class="viewcode-back" href="../../api/sequences.html#picea.MultipleSequenceAlignment.pop">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">pop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Sequence</span><span class="p">:</span>
-        <span class="n">pop_idx</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span><span class="p">[</span><span class="n">header</span><span class="p">]</span>
-        <span class="n">n_chars</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-        <span class="n">sequence</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="p">[</span><span class="n">pop_idx</span><span class="p">]</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="sa">f</span><span class="s2">"S</span><span class="si">{</span><span class="n">n_chars</span><span class="si">}</span><span class="s2">"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span>
-        <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span><span class="p">[</span><span class="n">header</span><span class="p">]</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span> <span class="o">=</span> <span class="p">{</span><span class="n">h</span><span class="p">:</span> <span class="p">(</span><span class="n">idx</span> <span class="k">if</span> <span class="n">idx</span> <span class="o">&lt;</span> <span class="n">pop_idx</span> <span class="k">else</span> <span class="n">idx</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">h</span><span class="p">,</span> <span class="n">idx</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_header_idx</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_collection</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_collection</span><span class="p">,</span> <span class="p">(</span><span class="n">pop_idx</span><span class="p">,),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">Sequence</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">sequence</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="MultipleSequenceAlignment.pairwise_distances">

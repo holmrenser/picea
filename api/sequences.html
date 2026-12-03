@@ -258,7 +258,7 @@
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Sequence</span></code></a>([header, sequence, alphabet, ...])</p></td>
-<td><p>Single biological sequence with a header</p></td>
+<td><p>Single biological sequence with a header.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Alphabet</span></code></a>(name, members)</p></td>
 <td><p>Alphabet of arbitrary biological sequences</p></td>
@@ -266,19 +266,19 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#picea.alphabets" title="picea.alphabets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">alphabets</span></code></a></p></td>
 <td><p>Immutable container with commonly used biological sequence alphabets</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#picea.guess_alphabet" title="picea.guess_alphabet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">guess_alphabet</span></code></a>(sequence[, n_chars])</p></td>
-<td><p>Guess the alphabet of a sequence string: the alphabet that contains the most sequence characters.</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#picea.guess_alphabet" title="picea.guess_alphabet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">guess_alphabet</span></code></a>(sequence)</p></td>
+<td><p>Guess the alphabet of a sequence string, or the shared alphabet of multiple sequence strings.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#picea.SequenceCollection" title="picea.SequenceCollection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SequenceCollection</span></code></a>([sequences, ...])</p></td>
-<td><p>Collection of (unaligned) DNA or amino acid sequences</p></td>
+<td><p>Collection of (unaligned) DNA, RNA or amino acid sequences</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#picea.MultipleSequenceAlignment" title="picea.MultipleSequenceAlignment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MultipleSequenceAlignment</span></code></a>([sequences, ...])</p></td>
-<td><p>Collection of aligned DNA or amino acid sequences, stored as a numpy matrix with one row per sequence.</p></td>
+<td><p>Collection of aligned DNA, RNA or amino acid sequences, stored as a numpy matrix with one row per sequence.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#picea.AbstractSequenceCollection" title="picea.AbstractSequenceCollection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AbstractSequenceCollection</span></code></a>([sequences, ...])</p></td>
 <td><p>(Partially) abstract base class for sequence collections.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#picea.SequenceReader" title="picea.SequenceReader"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SequenceReader</span></code></a>([string, filename, filetype])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#picea.SequenceReader" title="picea.SequenceReader"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SequenceReader</span></code></a>([string, filename, filetype, ...])</p></td>
 <td><p>Iterator over the sequences in a fasta or json formatted file or string.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#picea.BatchSequenceReader" title="picea.BatchSequenceReader"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BatchSequenceReader</span></code></a>([string, filename, ...])</p></td>
@@ -290,7 +290,8 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="picea.Sequence">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">Sequence</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">header</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sequence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">annotation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#Sequence"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.Sequence" title="Link to this definition">¶</a></dt>
-<dd><p>Single biological sequence with a header</p>
+<dd><p>Single biological sequence with a header. Sequences are immutable, use <a class="reference internal" href="#picea.Sequence.replace" title="picea.Sequence.replace"><code class="xref py py-meth docutils literal notranslate"><span class="pre">replace()</span></code></a> to get a changed copy.
+The annotation is ignored when comparing sequences.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">dna</span> <span class="o">=</span> <span class="n">Sequence</span><span class="p">(</span><span class="s1">'test_dna'</span><span class="p">,</span> <span class="s1">'ACGATCGACTAGCA'</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">dna</span><span class="o">.</span><span class="n">alphabet</span><span class="o">.</span><span class="n">name</span>
@@ -305,14 +306,45 @@
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>header</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – Sequence name</p></li>
-<li><p><strong>sequence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – Sequence string</p></li>
+<li><p><strong>header</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Sequence name</p></li>
+<li><p><strong>sequence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Sequence string</p></li>
 <li><p><strong>alphabet</strong> (<a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><em>Alphabet</em></a>) – Sequence alphabet. Detected from the sequence when not given (see
 <a class="reference internal" href="#picea.guess_alphabet" title="picea.guess_alphabet"><code class="xref py py-func docutils literal notranslate"><span class="pre">guess_alphabet()</span></code></a>). Sequences derived from this one (slices, complements, etc.) keep the alphabet.</p></li>
 <li><p><strong>annotation</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="annotations.html#picea.SequenceAnnotation" title="picea.SequenceAnnotation"><em>SequenceAnnotation</em></a><em>]</em>) – Annotation of the sequence. Defaults to an empty annotation.</p></li>
 </ul>
 </dd>
 </dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="picea.Sequence.replace">
+<span class="sig-name descname"><span class="pre">replace</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">header</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sequence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;object</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">annotation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;object</span> <span class="pre">object&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#Sequence.replace"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.Sequence.replace" title="Link to this definition">¶</a></dt>
+<dd><p>Copy of the sequence with some values replaced</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">Sequence</span><span class="p">(</span><span class="s1">'test_dna'</span><span class="p">,</span> <span class="s1">'ACGTA'</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">s</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">sequence</span><span class="o">=</span><span class="s1">'GG'</span><span class="p">)</span><span class="o">.</span><span class="n">sequence</span>
+<span class="go">'GG'</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>header</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – New header</p></li>
+<li><p><strong>sequence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – New sequence string. The alphabet is kept.</p></li>
+<li><p><strong>alphabet</strong> (<a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><em>Alphabet</em></a>) – New alphabet</p></li>
+<li><p><strong>annotation</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="annotations.html#picea.SequenceAnnotation" title="picea.SequenceAnnotation"><em>SequenceAnnotation</em></a><em>]</em>) – New annotation, <code class="docutils literal notranslate"><span class="pre">None</span></code> for an empty annotation</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>New sequence</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#picea.Sequence" title="picea.Sequence">Sequence</a></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the length of an annotated sequence changes and no annotation is given</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.Sequence.uppercase">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">uppercase</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#picea.Sequence" title="picea.sequence.Sequence"><span class="pre">Sequence</span></a></span><a class="headerlink" href="#picea.Sequence.uppercase" title="Link to this definition">¶</a></dt>
@@ -403,7 +435,7 @@ This is the same as accessing the reversed and then complemented sequence (in ar
 <dd class="field-odd"><p>sequence dictionary</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>Dict[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a>]</p>
+<dd class="field-even"><p>Dict[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
 </dd>
 </dl>
 </dd></dl>
@@ -420,7 +452,7 @@ This is the same as accessing the reversed and then complemented sequence (in ar
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>string</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – fasta formatted string</p>
+<dd class="field-odd"><p><strong>string</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – fasta formatted string</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>Sequence</p>
@@ -443,13 +475,13 @@ This is the same as accessing the reversed and then complemented sequence (in ar
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>linewidth</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><em>int</em></a>) – Maximum number of sequence characters per line</p>
+<dd class="field-odd"><p><strong>linewidth</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Maximum number of sequence characters per line</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>fasta formatted string</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a></p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -474,8 +506,8 @@ This is the same as accessing the reversed and then complemented sequence (in ar
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>name</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – Alphabet name</p></li>
-<li><p><strong>members</strong> (<em>Iterable</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em>) – Letters of the alphabet</p></li>
+<li><p><strong>name</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Alphabet name</p></li>
+<li><p><strong>members</strong> (<em>Iterable</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – Letters of the alphabet</p></li>
 </ul>
 </dd>
 </dl>
@@ -486,17 +518,17 @@ This is the same as accessing the reversed and then complemented sequence (in ar
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>sequence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – Sequence string for which to determine how well                 it fits the alphabet</p></li>
-<li><p><strong>match</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.14)"><em>float</em></a><em>, </em><em>optional</em>) – match score. Defaults to 1.0.</p></li>
-<li><p><strong>mismatch</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.14)"><em>float</em></a><em>, </em><em>optional</em>) – mismatch score. Defaults to -1.0.</p></li>
-<li><p><strong>n_chars</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><em>int</em></a><em>, </em><em>optional</em>) – number of sequence characters to use in                 scoring. Large numbers incur a significant computational cost.</p></li>
+<li><p><strong>sequence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Sequence string for which to determine how well                 it fits the alphabet</p></li>
+<li><p><strong>match</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>, </em><em>optional</em>) – match score. Defaults to 1.0.</p></li>
+<li><p><strong>mismatch</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>, </em><em>optional</em>) – mismatch score. Defaults to -1.0.</p></li>
+<li><p><strong>n_chars</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – number of sequence characters to use in                 scoring. Large numbers incur a significant computational cost.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>Score of how well a sequence matches the alphabet</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>(<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.14)">float</a>)</p>
+<dd class="field-odd"><p>(<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)">float</a>)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -507,13 +539,13 @@ This is the same as accessing the reversed and then complemented sequence (in ar
 <dd><p>Determine whether a sequence strictly fits an alphabet</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>sequence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – Sequence string</p>
+<dd class="field-odd"><p><strong>sequence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Sequence string</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>true if all characters in sequence are in the alphabet</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.14)">bool</a></p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -530,13 +562,19 @@ This is the same as accessing the reversed and then complemented sequence (in ar
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>sequence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – Sequence string</p>
+<dd class="field-odd"><p><strong>sequence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Sequence string</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>complementary strand sequence string</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a></p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – If the alphabet is not DNA or RNA</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the sequence has characters without a complement</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
@@ -553,13 +591,13 @@ This is the same as accessing the reversed and then complemented sequence (in ar
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>sequence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – Sequence string (sequence length must be multiple of 3)</p>
+<dd class="field-odd"><p><strong>sequence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Sequence string (sequence length must be multiple of 3)</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>Amino acid string</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a></p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -574,22 +612,23 @@ This is the same as accessing the reversed and then complemented sequence (in ar
 
 <dl class="py function">
 <dt class="sig sig-object py" id="picea.guess_alphabet">
-<span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">guess_alphabet</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sequence</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_chars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">100</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#guess_alphabet"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.guess_alphabet" title="Link to this definition">¶</a></dt>
-<dd><p>Guess the alphabet of a sequence string: the alphabet that contains the most sequence characters. Ties go to
-the smallest alphabet, so a sequence of only nucleotide characters is DNA.</p>
+<span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">guess_alphabet</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sequence</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#guess_alphabet"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.guess_alphabet" title="Link to this definition">¶</a></dt>
+<dd><p>Guess the alphabet of a sequence string, or the shared alphabet of multiple sequence strings. Gaps and case are
+ignored. Sequences with more than 1% characters that only occur in proteins are amino acids. Other sequences are
+DNA or RNA if at least 90% of the characters are <code class="docutils literal notranslate"><span class="pre">ACGTUN</span></code>, and amino acids otherwise.</p>
+<p>Short peptides can look like DNA (e.g. <code class="docutils literal notranslate"><span class="pre">GATTACA</span></code>), these need an explicit alphabet.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">guess_alphabet</span><span class="p">(</span><span class="s1">'ACGTTGCA'</span><span class="p">)</span><span class="o">.</span><span class="n">name</span>
 <span class="go">'DNA'</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">guess_alphabet</span><span class="p">(</span><span class="s1">'MKVLAAGIVGLL'</span><span class="p">)</span><span class="o">.</span><span class="n">name</span>
 <span class="go">'AminoAcid'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">guess_alphabet</span><span class="p">([</span><span class="s1">'ACGU'</span><span class="p">,</span> <span class="s1">'GGCC'</span><span class="p">])</span><span class="o">.</span><span class="n">name</span>
+<span class="go">'RNA'</span>
 </pre></div>
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>sequence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – Sequence string</p></li>
-<li><p><strong>n_chars</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><em>int</em></a><em>, </em><em>optional</em>) – Number of sequence characters to use. Defaults to 100.</p></li>
-</ul>
+<dd class="field-odd"><p><strong>sequence</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>Iterable</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>]</em>) – Sequence string(s)</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>Best matching alphabet</p>
@@ -597,13 +636,16 @@ the smallest alphabet, so a sequence of only nucleotide characters is DNA.</p>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet">Alphabet</a></p>
 </dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If nucleotide sequences have both T and U</p>
+</dd>
 </dl>
 </dd></dl>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="picea.SequenceCollection">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">SequenceCollection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sequences</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sequence_annotation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceCollection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceCollection" title="Link to this definition">¶</a></dt>
-<dd><p>Collection of (unaligned) DNA or amino acid sequences</p>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">SequenceCollection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sequences</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sequence_annotation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceCollection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceCollection" title="Link to this definition">¶</a></dt>
+<dd><p>Collection of (unaligned) DNA, RNA or amino acid sequences</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">seqs</span> <span class="o">=</span> <span class="n">SequenceCollection</span><span class="p">([(</span><span class="s1">'a'</span><span class="p">,</span> <span class="s1">'ACGT'</span><span class="p">),</span> <span class="p">(</span><span class="s1">'b'</span><span class="p">,</span> <span class="s1">'GGCCAA'</span><span class="p">)])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">seqs</span><span class="p">)</span>
@@ -615,35 +657,36 @@ the smallest alphabet, so a sequence of only nucleotide characters is DNA.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>sequences</strong> (<em>Iterable</em><em>[</em><em>Tuple</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em><em>]</em>) – (header, sequence) tuples</p></li>
-<li><p><strong>sequence_annotation</strong> (<a class="reference internal" href="annotations.html#picea.SequenceAnnotation" title="picea.SequenceAnnotation"><em>SequenceAnnotation</em></a>) – Annotation of the sequences</p></li>
+<li><p><strong>sequences</strong> (<em>Optional</em><em>[</em><em>Iterable</em><em>[</em><em>Union</em><em>[</em><a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><em>Sequence</em></a><em>, </em><em>Tuple</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>]</em><em>]</em><em>]</em>) – Sequences, or (header, sequence) tuples</p></li>
+<li><p><strong>sequence_annotation</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="annotations.html#picea.SequenceAnnotation" title="picea.SequenceAnnotation"><em>SequenceAnnotation</em></a><em>]</em>) – Annotation of the sequences</p></li>
+<li><p><strong>alphabet</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><em>Alphabet</em></a><em>]</em>) – Alphabet of all sequences. Guessed from the first sequences when not given.</p></li>
 </ul>
 </dd>
 </dl>
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.SequenceCollection.headers">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">headers</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.14)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.SequenceCollection.headers" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">headers</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.SequenceCollection.headers" title="Link to this definition">¶</a></dt>
 <dd><p>Sequence headers, in insertion order</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Sequence headers</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>List[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a>]</p>
+<dd class="field-even"><p>List[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.SequenceCollection.n_seqs">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">n_seqs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><span class="pre">int</span></a></span><a class="headerlink" href="#picea.SequenceCollection.n_seqs" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">n_seqs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><a class="headerlink" href="#picea.SequenceCollection.n_seqs" title="Link to this definition">¶</a></dt>
 <dd><p>Number of sequences in the collection</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Number of sequences</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)">int</a></p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -657,8 +700,8 @@ the smallest alphabet, so a sequence of only nucleotide characters is DNA.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>method</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em>) – Name of the aligner executable</p></li>
-<li><p><strong>method_kwargs</strong> (<em>Optional</em><em>[</em><em>Mapping</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em><em>]</em>) – Command line options for the aligner, e.g.
+<li><p><strong>method</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – Name of the aligner executable</p></li>
+<li><p><strong>method_kwargs</strong> (<em>Optional</em><em>[</em><em>Mapping</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>]</em>) – Command line options for the aligner, e.g.
 <code class="docutils literal notranslate"><span class="pre">{&quot;--thread&quot;:</span> <span class="pre">&quot;4&quot;}</span></code></p></li>
 </ul>
 </dd>
@@ -669,27 +712,7 @@ the smallest alphabet, so a sequence of only nucleotide characters is DNA.</p>
 <dd class="field-odd"><p><a class="reference internal" href="#picea.MultipleSequenceAlignment" title="picea.MultipleSequenceAlignment">MultipleSequenceAlignment</a></p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(in Python v3.14)"><strong>RuntimeError</strong></a> – If the aligner exits with an error</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="picea.SequenceCollection.pop">
-<span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">header</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceCollection.pop"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceCollection.pop" title="Link to this definition">¶</a></dt>
-<dd><p>Remove a sequence from the collection and return it</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>header</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – Header of the sequence to remove</p>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The removed sequence</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference internal" href="#picea.Sequence" title="picea.Sequence">Sequence</a></p>
-</dd>
-<dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.14)"><strong>KeyError</strong></a> – If there is no sequence with this header</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(in Python v3.15)"><strong>RuntimeError</strong></a> – If the aligner exits with an error</p>
 </dd>
 </dl>
 </dd></dl>
@@ -702,12 +725,21 @@ the smallest alphabet, so a sequence of only nucleotide characters is DNA.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>seq</strong> (<a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><em>Sequence</em></a>) – Sequence to add</p>
 </dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the header already exists, or the sequence does not fit the alphabet of the collection</p>
+</dd>
 </dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="picea.SequenceCollection.alphabet">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">alphabet</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#picea.Alphabet" title="picea.sequence.Alphabet"><span class="pre">Alphabet</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#picea.SequenceCollection.alphabet" title="Link to this definition">¶</a></dt>
+<dd><p>Alphabet of all sequences, <code class="docutils literal notranslate"><span class="pre">None</span></code> if there are no sequences to guess it from yet</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.SequenceCollection.from_fasta">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_fasta</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.SequenceCollection.from_fasta" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_fasta</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.SequenceCollection.from_fasta" title="Link to this definition">¶</a></dt>
 <dd><p>Read a fasta formatted file or string. Exactly one of <code class="docutils literal notranslate"><span class="pre">filename</span></code> or <code class="docutils literal notranslate"><span class="pre">string</span></code> must be given.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">seqs</span> <span class="o">=</span> <span class="n">SequenceCollection</span><span class="o">.</span><span class="n">from_fasta</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="s1">'&gt;a</span><span class="se">\n</span><span class="s1">ACGT</span><span class="se">\n</span><span class="s1">&gt;b</span><span class="se">\n</span><span class="s1">GGCC'</span><span class="p">)</span>
@@ -718,8 +750,9 @@ the smallest alphabet, so a sequence of only nucleotide characters is DNA.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – fasta filename</p></li>
-<li><p><strong>string</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – fasta formatted string</p></li>
+<li><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – fasta filename</p></li>
+<li><p><strong>string</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – fasta formatted string</p></li>
+<li><p><strong>alphabet</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><em>Alphabet</em></a><em>]</em>) – Alphabet of all sequences. Guessed from all sequences when not given.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -733,14 +766,15 @@ the smallest alphabet, so a sequence of only nucleotide characters is DNA.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.SequenceCollection.from_json">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_json</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.SequenceCollection.from_json" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_json</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.SequenceCollection.from_json" title="Link to this definition">¶</a></dt>
 <dd><p>Read a json formatted file or string, as written by <a class="reference internal" href="#picea.SequenceCollection.to_json" title="picea.SequenceCollection.to_json"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_json()</span></code></a>. Exactly one of <code class="docutils literal notranslate"><span class="pre">filename</span></code> or
 <code class="docutils literal notranslate"><span class="pre">string</span></code> must be given.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>filename</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em>) – json filename</p></li>
-<li><p><strong>string</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em>) – json formatted string: a list of objects with <code class="docutils literal notranslate"><span class="pre">header</span></code> and <code class="docutils literal notranslate"><span class="pre">sequence</span></code> keys</p></li>
+<li><p><strong>filename</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – json filename</p></li>
+<li><p><strong>string</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – json formatted string: a list of objects with <code class="docutils literal notranslate"><span class="pre">header</span></code> and <code class="docutils literal notranslate"><span class="pre">sequence</span></code> keys</p></li>
+<li><p><strong>alphabet</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><em>Alphabet</em></a><em>]</em>) – Alphabet of all sequences. Guessed from all sequences when not given.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -754,11 +788,14 @@ the smallest alphabet, so a sequence of only nucleotide characters is DNA.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.SequenceCollection.from_sequence_iter">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_sequence_iter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sequence_iter</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.SequenceCollection.from_sequence_iter" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_sequence_iter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sequence_iter</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.SequenceCollection.from_sequence_iter" title="Link to this definition">¶</a></dt>
 <dd><p>Create a collection from <a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a> objects</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>sequence_iter</strong> (<em>Iterable</em><em>[</em><a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><em>Sequence</em></a><em>]</em>) – Sequences</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sequence_iter</strong> (<em>Iterable</em><em>[</em><a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><em>Sequence</em></a><em>]</em>) – Sequences</p></li>
+<li><p><strong>alphabet</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><em>Alphabet</em></a><em>]</em>) – Alphabet of all sequences</p></li>
+</ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>New collection of the class this method is called on</p>
@@ -792,7 +829,8 @@ type with the selected sequences</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.SequenceCollection.modify_inplace">
 <span class="sig-name descname"><span class="pre">modify_inplace</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mod_func</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.SequenceCollection.modify_inplace" title="Link to this definition">¶</a></dt>
-<dd><p>Change headers and/or sequences in place by calling <code class="docutils literal notranslate"><span class="pre">mod_func</span></code> on every sequence</p>
+<dd><p>Change headers and/or sequences in place by calling <code class="docutils literal notranslate"><span class="pre">mod_func</span></code> on every sequence. Nothing is
+changed if there is an error.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">seqs</span> <span class="o">=</span> <span class="n">SequenceCollection</span><span class="o">.</span><span class="n">from_fasta</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="s1">'&gt;a</span><span class="se">\n</span><span class="s1">acgt</span><span class="se">\n</span><span class="s1">&gt;b</span><span class="se">\n</span><span class="s1">ggcc'</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">seqs</span><span class="o">.</span><span class="n">modify_inplace</span><span class="p">(</span><span class="k">lambda</span> <span class="n">header</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="p">(</span><span class="n">header</span><span class="o">.</span><span class="n">upper</span><span class="p">(),</span> <span class="n">sequence</span><span class="o">.</span><span class="n">upper</span><span class="p">()))</span>
@@ -802,8 +840,31 @@ type with the selected sequences</p>
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>mod_func</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.14)"><em>tuple</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em><em>]</em>) – Function that takes a header and a sequence string, and
+<dd class="field-odd"><p><strong>mod_func</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><em>tuple</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>]</em>) – Function that takes a header and a sequence string, and
 returns a new header and sequence string</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the new headers are not unique, or a changed sequence does not fit the alphabet</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="picea.SequenceCollection.pop">
+<span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">header</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.SequenceCollection.pop" title="Link to this definition">¶</a></dt>
+<dd><p>Remove a sequence from the collection and return it</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>header</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Header of the sequence to remove</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The removed sequence</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#picea.Sequence" title="picea.Sequence">Sequence</a></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If there is no sequence with this header</p>
 </dd>
 </dl>
 </dd></dl>
@@ -814,21 +875,21 @@ returns a new header and sequence string</p>
 <dd><p>Rename all headers in place by calling <code class="docutils literal notranslate"><span class="pre">rename_func</span></code> on every header</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>rename_func</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em>) – Function that takes a header and returns a new header</p>
+<dd class="field-odd"><p><strong>rename_func</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – Function that takes a header and returns a new header</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.SequenceCollection.sequences">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">sequences</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.14)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.SequenceCollection.sequences" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">sequences</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.SequenceCollection.sequences" title="Link to this definition">¶</a></dt>
 <dd><p>List of sequences without headers</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>list of sequences</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>List[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a>]</p>
+<dd class="field-even"><p>List[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
 </dd>
 </dl>
 </dd></dl>
@@ -839,13 +900,13 @@ returns a new header and sequence string</p>
 <dd><p>fasta formatted string of all sequences</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>linewidth</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><em>int</em></a>) – Maximum number of sequence characters per line</p>
+<dd class="field-odd"><p><strong>linewidth</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Maximum number of sequence characters per line</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>Multi-line fasta formatted string</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a></p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -856,13 +917,13 @@ returns a new header and sequence string</p>
 <dd><p>json formatted string: a list of objects with <code class="docutils literal notranslate"><span class="pre">header</span></code> and <code class="docutils literal notranslate"><span class="pre">sequence</span></code> keys</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>indent</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><em>int</em></a><em>]</em>) – Indentation, passed to <a class="reference external" href="https://docs.python.org/3/library/json.html#json.dumps" title="(in Python v3.14)"><code class="xref py py-func docutils literal notranslate"><span class="pre">json.dumps()</span></code></a></p>
+<dd class="field-odd"><p><strong>indent</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em>) – Indentation, passed to <a class="reference external" href="https://docs.python.org/3/library/json.html#json.dumps" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">json.dumps()</span></code></a></p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>json formatted string</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a></p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -871,8 +932,8 @@ returns a new header and sequence string</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="picea.MultipleSequenceAlignment">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">MultipleSequenceAlignment</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sequences</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sequence_annotation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#MultipleSequenceAlignment"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.MultipleSequenceAlignment" title="Link to this definition">¶</a></dt>
-<dd><p>Collection of aligned DNA or amino acid sequences, stored as a numpy matrix with one row per sequence.
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">MultipleSequenceAlignment</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sequences</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sequence_annotation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#MultipleSequenceAlignment"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.MultipleSequenceAlignment" title="Link to this definition">¶</a></dt>
+<dd><p>Collection of aligned DNA, RNA or amino acid sequences, stored as a numpy matrix with one row per sequence.
 Sequences shorter than the alignment are padded with gaps (<code class="docutils literal notranslate"><span class="pre">-</span></code>) at the end.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">msa</span> <span class="o">=</span> <span class="n">MultipleSequenceAlignment</span><span class="o">.</span><span class="n">from_fasta</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="s1">'&gt;a</span><span class="se">\n</span><span class="s1">AC-GT</span><span class="se">\n</span><span class="s1">&gt;b</span><span class="se">\n</span><span class="s1">ACCGT'</span><span class="p">)</span>
@@ -883,77 +944,44 @@ Sequences shorter than the alignment are padded with gaps (<code class="docutils
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>sequences</strong> (<em>Optional</em><em>[</em><em>Iterable</em><em>[</em><a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><em>Sequence</em></a><em>]</em><em>]</em>) – Sequences</p></li>
+<li><p><strong>sequences</strong> (<em>Optional</em><em>[</em><em>Iterable</em><em>[</em><em>Union</em><em>[</em><a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><em>Sequence</em></a><em>, </em><em>Tuple</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>]</em><em>]</em><em>]</em>) – Sequences, or (header, sequence) tuples</p></li>
 <li><p><strong>sequence_annotation</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="annotations.html#picea.SequenceAnnotation" title="picea.SequenceAnnotation"><em>SequenceAnnotation</em></a><em>]</em>) – Annotation of the sequences</p></li>
+<li><p><strong>alphabet</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><em>Alphabet</em></a><em>]</em>) – Alphabet of all sequences. Guessed from the first sequences when not given.</p></li>
 </ul>
 </dd>
 </dl>
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.headers">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">headers</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.14)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.MultipleSequenceAlignment.headers" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">headers</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.MultipleSequenceAlignment.headers" title="Link to this definition">¶</a></dt>
 <dd><p>Sequence headers, in insertion order</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Sequence headers</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>List[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a>]</p>
+<dd class="field-even"><p>List[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.n_seqs">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">n_seqs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><span class="pre">int</span></a></span><a class="headerlink" href="#picea.MultipleSequenceAlignment.n_seqs" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">n_seqs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><a class="headerlink" href="#picea.MultipleSequenceAlignment.n_seqs" title="Link to this definition">¶</a></dt>
 <dd><p>Number of sequences in the collection</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Number of sequences</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)">int</a></p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a></p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.n_chars">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">n_chars</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><span class="pre">int</span></a></span><a class="headerlink" href="#picea.MultipleSequenceAlignment.n_chars" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">n_chars</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><a class="headerlink" href="#picea.MultipleSequenceAlignment.n_chars" title="Link to this definition">¶</a></dt>
 <dd><p>Number of alignment columns</p>
-</dd></dl>
-
-<dl class="py property">
-<dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.shape">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">shape</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.14)"><span class="pre">Tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><span class="pre">int</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.MultipleSequenceAlignment.shape" title="Link to this definition">¶</a></dt>
-<dd><p>Number of sequences and number of alignment columns</p>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.to_nexus">
-<span class="sig-name descname"><span class="pre">to_nexus</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#MultipleSequenceAlignment.to_nexus"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.MultipleSequenceAlignment.to_nexus" title="Link to this definition">¶</a></dt>
-<dd><p>Nexus <code class="docutils literal notranslate"><span class="pre">data</span></code> block with the alignment. The datatype is <code class="docutils literal notranslate"><span class="pre">protein</span></code> if any sequence is an amino acid
-sequence, and <code class="docutils literal notranslate"><span class="pre">dna</span></code> otherwise.</p>
-<p class="rubric">Examples</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">msa</span> <span class="o">=</span> <span class="n">MultipleSequenceAlignment</span><span class="o">.</span><span class="n">from_fasta</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="s1">'&gt;a</span><span class="se">\n</span><span class="s1">AC-GT</span><span class="se">\n</span><span class="s1">&gt;b</span><span class="se">\n</span><span class="s1">ACCGT'</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">msa</span><span class="o">.</span><span class="n">to_nexus</span><span class="p">())</span>
-<span class="go">begin data;</span>
-<span class="go">    dimensions ntax=2 nchar=5;</span>
-<span class="go">    format datatype=dna gap=-;</span>
-<span class="go">    matrix</span>
-<span class="go">    a AC-GT</span>
-<span class="go">    b ACCGT</span>
-<span class="go">    ;</span>
-<span class="go">end;</span>
-</pre></div>
-</div>
-<dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Nexus formatted string</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a></p>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -963,6 +991,9 @@ sequence, and <code class="docutils literal notranslate"><span class="pre">dna</
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>seq</strong> (<a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><em>Sequence</em></a>) – Sequence to add</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the header already exists, or the sequence does not fit the alphabet of the collection</p>
 </dd>
 </dl>
 </dd></dl>
@@ -976,8 +1007,8 @@ sequence, and <code class="docutils literal notranslate"><span class="pre">dna</
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>method</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em>) – Name of the aligner executable</p></li>
-<li><p><strong>method_kwargs</strong> (<em>Optional</em><em>[</em><em>Mapping</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em><em>]</em>) – Command line options for the aligner, e.g.
+<li><p><strong>method</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – Name of the aligner executable</p></li>
+<li><p><strong>method_kwargs</strong> (<em>Optional</em><em>[</em><em>Mapping</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>]</em>) – Command line options for the aligner, e.g.
 <code class="docutils literal notranslate"><span class="pre">{&quot;--thread&quot;:</span> <span class="pre">&quot;4&quot;}</span></code></p></li>
 </ul>
 </dd>
@@ -988,14 +1019,20 @@ sequence, and <code class="docutils literal notranslate"><span class="pre">dna</
 <dd class="field-odd"><p><a class="reference internal" href="#picea.MultipleSequenceAlignment" title="picea.MultipleSequenceAlignment">MultipleSequenceAlignment</a></p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(in Python v3.14)"><strong>RuntimeError</strong></a> – If the aligner exits with an error</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(in Python v3.15)"><strong>RuntimeError</strong></a> – If the aligner exits with an error</p>
 </dd>
 </dl>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.alphabet">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">alphabet</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#picea.Alphabet" title="picea.sequence.Alphabet"><span class="pre">Alphabet</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#picea.MultipleSequenceAlignment.alphabet" title="Link to this definition">¶</a></dt>
+<dd><p>Alphabet of all sequences, <code class="docutils literal notranslate"><span class="pre">None</span></code> if there are no sequences to guess it from yet</p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.from_fasta">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_fasta</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.MultipleSequenceAlignment.from_fasta" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_fasta</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.MultipleSequenceAlignment.from_fasta" title="Link to this definition">¶</a></dt>
 <dd><p>Read a fasta formatted file or string. Exactly one of <code class="docutils literal notranslate"><span class="pre">filename</span></code> or <code class="docutils literal notranslate"><span class="pre">string</span></code> must be given.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">seqs</span> <span class="o">=</span> <span class="n">SequenceCollection</span><span class="o">.</span><span class="n">from_fasta</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="s1">'&gt;a</span><span class="se">\n</span><span class="s1">ACGT</span><span class="se">\n</span><span class="s1">&gt;b</span><span class="se">\n</span><span class="s1">GGCC'</span><span class="p">)</span>
@@ -1006,8 +1043,9 @@ sequence, and <code class="docutils literal notranslate"><span class="pre">dna</
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – fasta filename</p></li>
-<li><p><strong>string</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – fasta formatted string</p></li>
+<li><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – fasta filename</p></li>
+<li><p><strong>string</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – fasta formatted string</p></li>
+<li><p><strong>alphabet</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><em>Alphabet</em></a><em>]</em>) – Alphabet of all sequences. Guessed from all sequences when not given.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1021,14 +1059,15 @@ sequence, and <code class="docutils literal notranslate"><span class="pre">dna</
 
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.from_json">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_json</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.MultipleSequenceAlignment.from_json" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_json</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.MultipleSequenceAlignment.from_json" title="Link to this definition">¶</a></dt>
 <dd><p>Read a json formatted file or string, as written by <a class="reference internal" href="#picea.MultipleSequenceAlignment.to_json" title="picea.MultipleSequenceAlignment.to_json"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_json()</span></code></a>. Exactly one of <code class="docutils literal notranslate"><span class="pre">filename</span></code> or
 <code class="docutils literal notranslate"><span class="pre">string</span></code> must be given.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>filename</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em>) – json filename</p></li>
-<li><p><strong>string</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em>) – json formatted string: a list of objects with <code class="docutils literal notranslate"><span class="pre">header</span></code> and <code class="docutils literal notranslate"><span class="pre">sequence</span></code> keys</p></li>
+<li><p><strong>filename</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – json filename</p></li>
+<li><p><strong>string</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – json formatted string: a list of objects with <code class="docutils literal notranslate"><span class="pre">header</span></code> and <code class="docutils literal notranslate"><span class="pre">sequence</span></code> keys</p></li>
+<li><p><strong>alphabet</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><em>Alphabet</em></a><em>]</em>) – Alphabet of all sequences. Guessed from all sequences when not given.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1042,11 +1081,14 @@ sequence, and <code class="docutils literal notranslate"><span class="pre">dna</
 
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.from_sequence_iter">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_sequence_iter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sequence_iter</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.MultipleSequenceAlignment.from_sequence_iter" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_sequence_iter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sequence_iter</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.MultipleSequenceAlignment.from_sequence_iter" title="Link to this definition">¶</a></dt>
 <dd><p>Create a collection from <a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a> objects</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>sequence_iter</strong> (<em>Iterable</em><em>[</em><a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><em>Sequence</em></a><em>]</em>) – Sequences</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sequence_iter</strong> (<em>Iterable</em><em>[</em><a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><em>Sequence</em></a><em>]</em>) – Sequences</p></li>
+<li><p><strong>alphabet</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><em>Alphabet</em></a><em>]</em>) – Alphabet of all sequences</p></li>
+</ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>New collection of the class this method is called on</p>
@@ -1080,7 +1122,8 @@ type with the selected sequences</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.modify_inplace">
 <span class="sig-name descname"><span class="pre">modify_inplace</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mod_func</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.MultipleSequenceAlignment.modify_inplace" title="Link to this definition">¶</a></dt>
-<dd><p>Change headers and/or sequences in place by calling <code class="docutils literal notranslate"><span class="pre">mod_func</span></code> on every sequence</p>
+<dd><p>Change headers and/or sequences in place by calling <code class="docutils literal notranslate"><span class="pre">mod_func</span></code> on every sequence. Nothing is
+changed if there is an error.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">seqs</span> <span class="o">=</span> <span class="n">SequenceCollection</span><span class="o">.</span><span class="n">from_fasta</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="s1">'&gt;a</span><span class="se">\n</span><span class="s1">acgt</span><span class="se">\n</span><span class="s1">&gt;b</span><span class="se">\n</span><span class="s1">ggcc'</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">seqs</span><span class="o">.</span><span class="n">modify_inplace</span><span class="p">(</span><span class="k">lambda</span> <span class="n">header</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="p">(</span><span class="n">header</span><span class="o">.</span><span class="n">upper</span><span class="p">(),</span> <span class="n">sequence</span><span class="o">.</span><span class="n">upper</span><span class="p">()))</span>
@@ -1090,19 +1133,22 @@ type with the selected sequences</p>
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>mod_func</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.14)"><em>tuple</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em><em>]</em>) – Function that takes a header and a sequence string, and
+<dd class="field-odd"><p><strong>mod_func</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><em>tuple</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>]</em>) – Function that takes a header and a sequence string, and
 returns a new header and sequence string</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the new headers are not unique, or a changed sequence does not fit the alphabet</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.pop">
-<span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">header</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#MultipleSequenceAlignment.pop"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.MultipleSequenceAlignment.pop" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">header</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.MultipleSequenceAlignment.pop" title="Link to this definition">¶</a></dt>
 <dd><p>Remove a sequence from the collection and return it</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>header</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – Header of the sequence to remove</p>
+<dd class="field-odd"><p><strong>header</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Header of the sequence to remove</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>The removed sequence</p>
@@ -1111,7 +1157,7 @@ returns a new header and sequence string</p>
 <dd class="field-odd"><p><a class="reference internal" href="#picea.Sequence" title="picea.Sequence">Sequence</a></p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.14)"><strong>KeyError</strong></a> – If there is no sequence with this header</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If there is no sequence with this header</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1122,23 +1168,29 @@ returns a new header and sequence string</p>
 <dd><p>Rename all headers in place by calling <code class="docutils literal notranslate"><span class="pre">rename_func</span></code> on every header</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>rename_func</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em>) – Function that takes a header and returns a new header</p>
+<dd class="field-odd"><p><strong>rename_func</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – Function that takes a header and returns a new header</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.sequences">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">sequences</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.14)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.MultipleSequenceAlignment.sequences" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">sequences</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.MultipleSequenceAlignment.sequences" title="Link to this definition">¶</a></dt>
 <dd><p>List of sequences without headers</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>list of sequences</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>List[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a>]</p>
+<dd class="field-even"><p>List[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.shape">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">shape</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><span class="pre">Tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.MultipleSequenceAlignment.shape" title="Link to this definition">¶</a></dt>
+<dd><p>Number of sequences and number of alignment columns</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1147,13 +1199,13 @@ returns a new header and sequence string</p>
 <dd><p>fasta formatted string of all sequences</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>linewidth</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><em>int</em></a>) – Maximum number of sequence characters per line</p>
+<dd class="field-odd"><p><strong>linewidth</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Maximum number of sequence characters per line</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>Multi-line fasta formatted string</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a></p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1164,13 +1216,41 @@ returns a new header and sequence string</p>
 <dd><p>json formatted string: a list of objects with <code class="docutils literal notranslate"><span class="pre">header</span></code> and <code class="docutils literal notranslate"><span class="pre">sequence</span></code> keys</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>indent</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><em>int</em></a><em>]</em>) – Indentation, passed to <a class="reference external" href="https://docs.python.org/3/library/json.html#json.dumps" title="(in Python v3.14)"><code class="xref py py-func docutils literal notranslate"><span class="pre">json.dumps()</span></code></a></p>
+<dd class="field-odd"><p><strong>indent</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em>) – Indentation, passed to <a class="reference external" href="https://docs.python.org/3/library/json.html#json.dumps" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">json.dumps()</span></code></a></p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>json formatted string</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a></p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.to_nexus">
+<span class="sig-name descname"><span class="pre">to_nexus</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#MultipleSequenceAlignment.to_nexus"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.MultipleSequenceAlignment.to_nexus" title="Link to this definition">¶</a></dt>
+<dd><p>Nexus <code class="docutils literal notranslate"><span class="pre">data</span></code> block with the alignment. The datatype (<code class="docutils literal notranslate"><span class="pre">protein</span></code>, <code class="docutils literal notranslate"><span class="pre">rna</span></code> or <code class="docutils literal notranslate"><span class="pre">dna</span></code>) follows from the
+alphabet.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">msa</span> <span class="o">=</span> <span class="n">MultipleSequenceAlignment</span><span class="o">.</span><span class="n">from_fasta</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="s1">'&gt;a</span><span class="se">\n</span><span class="s1">AC-GT</span><span class="se">\n</span><span class="s1">&gt;b</span><span class="se">\n</span><span class="s1">ACCGT'</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="n">msa</span><span class="o">.</span><span class="n">to_nexus</span><span class="p">())</span>
+<span class="go">begin data;</span>
+<span class="go">    dimensions ntax=2 nchar=5;</span>
+<span class="go">    format datatype=dna gap=-;</span>
+<span class="go">    matrix</span>
+<span class="go">    a AC-GT</span>
+<span class="go">    b ACCGT</span>
+<span class="go">    ;</span>
+<span class="go">end;</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Nexus formatted string</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1187,26 +1267,43 @@ returns a new header and sequence string</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="picea.AbstractSequenceCollection">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">AbstractSequenceCollection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sequences</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sequence_annotation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#AbstractSequenceCollection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.AbstractSequenceCollection" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">AbstractSequenceCollection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sequences</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sequence_annotation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#AbstractSequenceCollection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.AbstractSequenceCollection" title="Link to this definition">¶</a></dt>
 <dd><p>(Partially) abstract base class for sequence collections.</p>
-<p>Subclasses implement storage: <code class="docutils literal notranslate"><span class="pre">__setitem__</span></code>, <code class="docutils literal notranslate"><span class="pre">__getitem__</span></code>, <code class="docutils literal notranslate"><span class="pre">__delitem__</span></code>, <a class="reference internal" href="#picea.AbstractSequenceCollection.pop" title="picea.AbstractSequenceCollection.pop"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pop()</span></code></a>, <a class="reference internal" href="#picea.AbstractSequenceCollection.headers" title="picea.AbstractSequenceCollection.headers"><code class="xref py py-attr docutils literal notranslate"><span class="pre">headers</span></code></a>
-and <a class="reference internal" href="#picea.AbstractSequenceCollection.n_seqs" title="picea.AbstractSequenceCollection.n_seqs"><code class="xref py py-attr docutils literal notranslate"><span class="pre">n_seqs</span></code></a>. All other methods (reading and writing fasta and json, iteration, indexing with
+<p>Subclasses implement storage of sequence strings: <code class="docutils literal notranslate"><span class="pre">_get</span></code>, <code class="docutils literal notranslate"><span class="pre">_set</span></code>, <code class="docutils literal notranslate"><span class="pre">_set_all</span></code>, <code class="docutils literal notranslate"><span class="pre">__delitem__</span></code>,
+<a class="reference internal" href="#picea.AbstractSequenceCollection.headers" title="picea.AbstractSequenceCollection.headers"><code class="xref py py-attr docutils literal notranslate"><span class="pre">headers</span></code></a> and <a class="reference internal" href="#picea.AbstractSequenceCollection.n_seqs" title="picea.AbstractSequenceCollection.n_seqs"><code class="xref py py-attr docutils literal notranslate"><span class="pre">n_seqs</span></code></a>. All other methods (reading and writing fasta and json, iteration, indexing with
 <a class="reference internal" href="#picea.AbstractSequenceCollection.iloc" title="picea.AbstractSequenceCollection.iloc"><code class="xref py py-attr docutils literal notranslate"><span class="pre">iloc</span></code></a>, renaming) build on these.</p>
 <p>Sequences are stored by header, and indexing with a header returns a <a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>. Setting a header that
-already exists does not overwrite the existing sequence: the new sequence gets a unique header (<code class="docutils literal notranslate"><span class="pre">header_1</span></code>,
-<code class="docutils literal notranslate"><span class="pre">header_2</span></code>, …) and a warning is issued.</p>
+already exists replaces the sequence. All sequences share one alphabet. Duplicate headers and characters outside
+the alphabet raise an error, but in files they are accepted with a warning: duplicates are renamed to unique
+headers (<code class="docutils literal notranslate"><span class="pre">header_1</span></code>, <code class="docutils literal notranslate"><span class="pre">header_2</span></code>, …).</p>
 <dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sequences</strong> (<em>Optional</em><em>[</em><em>Iterable</em><em>[</em><em>Union</em><em>[</em><a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><em>Sequence</em></a><em>, </em><em>Tuple</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>]</em><em>]</em><em>]</em>) – Sequences, or (header, sequence) tuples</p></li>
+<li><p><strong>sequence_annotation</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="annotations.html#picea.SequenceAnnotation" title="picea.SequenceAnnotation"><em>SequenceAnnotation</em></a><em>]</em>) – Annotation of the sequences</p></li>
+<li><p><strong>alphabet</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><em>Alphabet</em></a><em>]</em>) – Alphabet of all sequences. Guessed from the first sequences when not given.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If there are duplicate headers, conflicting alphabets, or characters outside the alphabet</p>
+</dd>
 </dl>
 <dl class="py property">
+<dt class="sig sig-object py" id="picea.AbstractSequenceCollection.alphabet">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">alphabet</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#picea.Alphabet" title="picea.sequence.Alphabet"><span class="pre">Alphabet</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#picea.AbstractSequenceCollection.alphabet" title="Link to this definition">¶</a></dt>
+<dd><p>Alphabet of all sequences, <code class="docutils literal notranslate"><span class="pre">None</span></code> if there are no sequences to guess it from yet</p>
+</dd></dl>
+
+<dl class="py property">
 <dt class="sig sig-object py" id="picea.AbstractSequenceCollection.headers">
-<span class="property"><span class="k"><span class="pre">abstract</span></span><span class="w"> </span><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">headers</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.14)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.AbstractSequenceCollection.headers" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">abstract</span></span><span class="w"> </span><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">headers</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.AbstractSequenceCollection.headers" title="Link to this definition">¶</a></dt>
 <dd><p>Sequence headers, in insertion order</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Sequence headers</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>List[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a>]</p>
+<dd class="field-even"><p>List[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1233,39 +1330,42 @@ type with the selected sequences</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.AbstractSequenceCollection.sequences">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">sequences</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.14)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.AbstractSequenceCollection.sequences" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">sequences</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.AbstractSequenceCollection.sequences" title="Link to this definition">¶</a></dt>
 <dd><p>List of sequences without headers</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>list of sequences</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>List[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a>]</p>
+<dd class="field-even"><p>List[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.AbstractSequenceCollection.n_seqs">
-<span class="property"><span class="k"><span class="pre">abstract</span></span><span class="w"> </span><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">n_seqs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><span class="pre">int</span></a></span><a class="headerlink" href="#picea.AbstractSequenceCollection.n_seqs" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">abstract</span></span><span class="w"> </span><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">n_seqs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><a class="headerlink" href="#picea.AbstractSequenceCollection.n_seqs" title="Link to this definition">¶</a></dt>
 <dd><p>Number of sequences in the collection</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Number of sequences</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)">int</a></p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a></p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.AbstractSequenceCollection.from_sequence_iter">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_sequence_iter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sequence_iter</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#AbstractSequenceCollection.from_sequence_iter"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.AbstractSequenceCollection.from_sequence_iter" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_sequence_iter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sequence_iter</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#AbstractSequenceCollection.from_sequence_iter"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.AbstractSequenceCollection.from_sequence_iter" title="Link to this definition">¶</a></dt>
 <dd><p>Create a collection from <a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a> objects</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>sequence_iter</strong> (<em>Iterable</em><em>[</em><a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><em>Sequence</em></a><em>]</em>) – Sequences</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sequence_iter</strong> (<em>Iterable</em><em>[</em><a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><em>Sequence</em></a><em>]</em>) – Sequences</p></li>
+<li><p><strong>alphabet</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><em>Alphabet</em></a><em>]</em>) – Alphabet of all sequences</p></li>
+</ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>New collection of the class this method is called on</p>
@@ -1278,7 +1378,7 @@ type with the selected sequences</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.AbstractSequenceCollection.from_fasta">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_fasta</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#AbstractSequenceCollection.from_fasta"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.AbstractSequenceCollection.from_fasta" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_fasta</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#AbstractSequenceCollection.from_fasta"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.AbstractSequenceCollection.from_fasta" title="Link to this definition">¶</a></dt>
 <dd><p>Read a fasta formatted file or string. Exactly one of <code class="docutils literal notranslate"><span class="pre">filename</span></code> or <code class="docutils literal notranslate"><span class="pre">string</span></code> must be given.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">seqs</span> <span class="o">=</span> <span class="n">SequenceCollection</span><span class="o">.</span><span class="n">from_fasta</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="s1">'&gt;a</span><span class="se">\n</span><span class="s1">ACGT</span><span class="se">\n</span><span class="s1">&gt;b</span><span class="se">\n</span><span class="s1">GGCC'</span><span class="p">)</span>
@@ -1289,8 +1389,9 @@ type with the selected sequences</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – fasta filename</p></li>
-<li><p><strong>string</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – fasta formatted string</p></li>
+<li><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – fasta filename</p></li>
+<li><p><strong>string</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – fasta formatted string</p></li>
+<li><p><strong>alphabet</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><em>Alphabet</em></a><em>]</em>) – Alphabet of all sequences. Guessed from all sequences when not given.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1308,27 +1409,28 @@ type with the selected sequences</p>
 <dd><p>fasta formatted string of all sequences</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>linewidth</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><em>int</em></a>) – Maximum number of sequence characters per line</p>
+<dd class="field-odd"><p><strong>linewidth</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Maximum number of sequence characters per line</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>Multi-line fasta formatted string</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a></p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.AbstractSequenceCollection.from_json">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_json</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#AbstractSequenceCollection.from_json"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.AbstractSequenceCollection.from_json" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_json</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#AbstractSequenceCollection.from_json"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.AbstractSequenceCollection.from_json" title="Link to this definition">¶</a></dt>
 <dd><p>Read a json formatted file or string, as written by <a class="reference internal" href="#picea.AbstractSequenceCollection.to_json" title="picea.AbstractSequenceCollection.to_json"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_json()</span></code></a>. Exactly one of <code class="docutils literal notranslate"><span class="pre">filename</span></code> or
 <code class="docutils literal notranslate"><span class="pre">string</span></code> must be given.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>filename</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em>) – json filename</p></li>
-<li><p><strong>string</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em>) – json formatted string: a list of objects with <code class="docutils literal notranslate"><span class="pre">header</span></code> and <code class="docutils literal notranslate"><span class="pre">sequence</span></code> keys</p></li>
+<li><p><strong>filename</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – json filename</p></li>
+<li><p><strong>string</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – json formatted string: a list of objects with <code class="docutils literal notranslate"><span class="pre">header</span></code> and <code class="docutils literal notranslate"><span class="pre">sequence</span></code> keys</p></li>
+<li><p><strong>alphabet</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><em>Alphabet</em></a><em>]</em>) – Alphabet of all sequences. Guessed from all sequences when not given.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1346,24 +1448,24 @@ type with the selected sequences</p>
 <dd><p>json formatted string: a list of objects with <code class="docutils literal notranslate"><span class="pre">header</span></code> and <code class="docutils literal notranslate"><span class="pre">sequence</span></code> keys</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>indent</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><em>int</em></a><em>]</em>) – Indentation, passed to <a class="reference external" href="https://docs.python.org/3/library/json.html#json.dumps" title="(in Python v3.14)"><code class="xref py py-func docutils literal notranslate"><span class="pre">json.dumps()</span></code></a></p>
+<dd class="field-odd"><p><strong>indent</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em>) – Indentation, passed to <a class="reference external" href="https://docs.python.org/3/library/json.html#json.dumps" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">json.dumps()</span></code></a></p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>json formatted string</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)">str</a></p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.AbstractSequenceCollection.pop">
-<span class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">header</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#AbstractSequenceCollection.pop"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.AbstractSequenceCollection.pop" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">header</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#AbstractSequenceCollection.pop"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.AbstractSequenceCollection.pop" title="Link to this definition">¶</a></dt>
 <dd><p>Remove a sequence from the collection and return it</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>header</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – Header of the sequence to remove</p>
+<dd class="field-odd"><p><strong>header</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Header of the sequence to remove</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>The removed sequence</p>
@@ -1372,7 +1474,7 @@ type with the selected sequences</p>
 <dd class="field-odd"><p><a class="reference internal" href="#picea.Sequence" title="picea.Sequence">Sequence</a></p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.14)"><strong>KeyError</strong></a> – If there is no sequence with this header</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If there is no sequence with this header</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1385,13 +1487,17 @@ type with the selected sequences</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>seq</strong> (<a class="reference internal" href="#picea.Sequence" title="picea.Sequence"><em>Sequence</em></a>) – Sequence to add</p>
 </dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the header already exists, or the sequence does not fit the alphabet of the collection</p>
+</dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.AbstractSequenceCollection.modify_inplace">
 <span class="sig-name descname"><span class="pre">modify_inplace</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mod_func</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#AbstractSequenceCollection.modify_inplace"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.AbstractSequenceCollection.modify_inplace" title="Link to this definition">¶</a></dt>
-<dd><p>Change headers and/or sequences in place by calling <code class="docutils literal notranslate"><span class="pre">mod_func</span></code> on every sequence</p>
+<dd><p>Change headers and/or sequences in place by calling <code class="docutils literal notranslate"><span class="pre">mod_func</span></code> on every sequence. Nothing is
+changed if there is an error.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">seqs</span> <span class="o">=</span> <span class="n">SequenceCollection</span><span class="o">.</span><span class="n">from_fasta</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="s1">'&gt;a</span><span class="se">\n</span><span class="s1">acgt</span><span class="se">\n</span><span class="s1">&gt;b</span><span class="se">\n</span><span class="s1">ggcc'</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">seqs</span><span class="o">.</span><span class="n">modify_inplace</span><span class="p">(</span><span class="k">lambda</span> <span class="n">header</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="p">(</span><span class="n">header</span><span class="o">.</span><span class="n">upper</span><span class="p">(),</span> <span class="n">sequence</span><span class="o">.</span><span class="n">upper</span><span class="p">()))</span>
@@ -1401,8 +1507,11 @@ type with the selected sequences</p>
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>mod_func</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.14)"><em>tuple</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em><em>]</em>) – Function that takes a header and a sequence string, and
+<dd class="field-odd"><p><strong>mod_func</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><em>tuple</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>]</em>) – Function that takes a header and a sequence string, and
 returns a new header and sequence string</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the new headers are not unique, or a changed sequence does not fit the alphabet</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1413,7 +1522,7 @@ returns a new header and sequence string</p>
 <dd><p>Rename all headers in place by calling <code class="docutils literal notranslate"><span class="pre">rename_func</span></code> on every header</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>rename_func</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a><em>]</em>) – Function that takes a header and returns a new header</p>
+<dd class="field-odd"><p><strong>rename_func</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – Function that takes a header and returns a new header</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1422,7 +1531,7 @@ returns a new header and sequence string</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="picea.SequenceReader">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">SequenceReader</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filetype</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceReader"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceReader" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">SequenceReader</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filetype</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceReader"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceReader" title="Link to this definition">¶</a></dt>
 <dd><p>Iterator over the sequences in a fasta or json formatted file or string. Exactly one of <code class="docutils literal notranslate"><span class="pre">string</span></code> or
 <code class="docutils literal notranslate"><span class="pre">filename</span></code> must be given. json input is a list of objects with <code class="docutils literal notranslate"><span class="pre">header</span></code> and <code class="docutils literal notranslate"><span class="pre">sequence</span></code> keys.</p>
 <p class="rubric">Examples</p>
@@ -1434,20 +1543,21 @@ returns a new header and sequence string</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>string</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – fasta or json formatted string</p></li>
-<li><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – fasta or json filename</p></li>
-<li><p><strong>filetype</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – <code class="docutils literal notranslate"><span class="pre">&quot;fasta&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;json&quot;</span></code></p></li>
+<li><p><strong>string</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – fasta or json formatted string</p></li>
+<li><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – fasta or json filename</p></li>
+<li><p><strong>filetype</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – <code class="docutils literal notranslate"><span class="pre">&quot;fasta&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;json&quot;</span></code></p></li>
+<li><p><strong>alphabet</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><em>Alphabet</em></a><em>]</em>) – Alphabet of the sequences. Guessed from all sequences when not given.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.14)"><strong>ValueError</strong></a> – If <code class="docutils literal notranslate"><span class="pre">filetype</span></code> is not supported</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If <code class="docutils literal notranslate"><span class="pre">filetype</span></code> is not supported</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="picea.BatchSequenceReader">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">BatchSequenceReader</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filetype</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">batchsize</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#BatchSequenceReader"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.BatchSequenceReader" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">BatchSequenceReader</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filetype</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">batchsize</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alphabet</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#BatchSequenceReader"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.BatchSequenceReader" title="Link to this definition">¶</a></dt>
 <dd><p>Iterator over batches of sequences in a fasta or json formatted file or string. Every batch is a
 <a class="reference internal" href="#picea.SequenceCollection" title="picea.SequenceCollection"><code class="xref py py-class docutils literal notranslate"><span class="pre">SequenceCollection</span></code></a> of <code class="docutils literal notranslate"><span class="pre">batchsize</span></code> sequences, except for the last batch, which can be smaller.</p>
 <p class="rubric">Examples</p>
@@ -1460,10 +1570,11 @@ returns a new header and sequence string</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>string</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – fasta or json formatted string</p></li>
-<li><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – fasta or json filename</p></li>
-<li><p><strong>filetype</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.14)"><em>str</em></a>) – <code class="docutils literal notranslate"><span class="pre">&quot;fasta&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;json&quot;</span></code></p></li>
-<li><p><strong>batchsize</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.14)"><em>int</em></a>) – Number of sequences per batch</p></li>
+<li><p><strong>string</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – fasta or json formatted string</p></li>
+<li><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – fasta or json filename</p></li>
+<li><p><strong>filetype</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – <code class="docutils literal notranslate"><span class="pre">&quot;fasta&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;json&quot;</span></code></p></li>
+<li><p><strong>batchsize</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Number of sequences per batch</p></li>
+<li><p><strong>alphabet</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.Alphabet" title="picea.Alphabet"><em>Alphabet</em></a><em>]</em>) – Alphabet of the sequences. Guessed from all sequences when not given.</p></li>
 </ul>
 </dd>
 </dl>
@@ -1528,6 +1639,7 @@ returns a new header and sequence string</p>
             <ul>
 <li><a class="reference internal" href="#">Sequences</a><ul>
 <li><a class="reference internal" href="#picea.Sequence"><code class="docutils literal notranslate"><span class="pre">Sequence</span></code></a><ul>
+<li><a class="reference internal" href="#picea.Sequence.replace"><code class="docutils literal notranslate"><span class="pre">Sequence.replace()</span></code></a></li>
 <li><a class="reference internal" href="#picea.Sequence.uppercase"><code class="docutils literal notranslate"><span class="pre">Sequence.uppercase</span></code></a></li>
 <li><a class="reference internal" href="#picea.Sequence.lowercase"><code class="docutils literal notranslate"><span class="pre">Sequence.lowercase</span></code></a></li>
 <li><a class="reference internal" href="#picea.Sequence.reverse"><code class="docutils literal notranslate"><span class="pre">Sequence.reverse</span></code></a></li>
@@ -1552,13 +1664,14 @@ returns a new header and sequence string</p>
 <li><a class="reference internal" href="#picea.SequenceCollection.headers"><code class="docutils literal notranslate"><span class="pre">SequenceCollection.headers</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceCollection.n_seqs"><code class="docutils literal notranslate"><span class="pre">SequenceCollection.n_seqs</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceCollection.align"><code class="docutils literal notranslate"><span class="pre">SequenceCollection.align()</span></code></a></li>
-<li><a class="reference internal" href="#picea.SequenceCollection.pop"><code class="docutils literal notranslate"><span class="pre">SequenceCollection.pop()</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceCollection.add"><code class="docutils literal notranslate"><span class="pre">SequenceCollection.add()</span></code></a></li>
+<li><a class="reference internal" href="#picea.SequenceCollection.alphabet"><code class="docutils literal notranslate"><span class="pre">SequenceCollection.alphabet</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceCollection.from_fasta"><code class="docutils literal notranslate"><span class="pre">SequenceCollection.from_fasta()</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceCollection.from_json"><code class="docutils literal notranslate"><span class="pre">SequenceCollection.from_json()</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceCollection.from_sequence_iter"><code class="docutils literal notranslate"><span class="pre">SequenceCollection.from_sequence_iter()</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceCollection.iloc"><code class="docutils literal notranslate"><span class="pre">SequenceCollection.iloc</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceCollection.modify_inplace"><code class="docutils literal notranslate"><span class="pre">SequenceCollection.modify_inplace()</span></code></a></li>
+<li><a class="reference internal" href="#picea.SequenceCollection.pop"><code class="docutils literal notranslate"><span class="pre">SequenceCollection.pop()</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceCollection.rename_inplace"><code class="docutils literal notranslate"><span class="pre">SequenceCollection.rename_inplace()</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceCollection.sequences"><code class="docutils literal notranslate"><span class="pre">SequenceCollection.sequences</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceCollection.to_fasta"><code class="docutils literal notranslate"><span class="pre">SequenceCollection.to_fasta()</span></code></a></li>
@@ -1569,10 +1682,9 @@ returns a new header and sequence string</p>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.headers"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.headers</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.n_seqs"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.n_seqs</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.n_chars"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.n_chars</span></code></a></li>
-<li><a class="reference internal" href="#picea.MultipleSequenceAlignment.shape"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.shape</span></code></a></li>
-<li><a class="reference internal" href="#picea.MultipleSequenceAlignment.to_nexus"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.to_nexus()</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.add"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.add()</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.align"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.align()</span></code></a></li>
+<li><a class="reference internal" href="#picea.MultipleSequenceAlignment.alphabet"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.alphabet</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.from_fasta"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.from_fasta()</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.from_json"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.from_json()</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.from_sequence_iter"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.from_sequence_iter()</span></code></a></li>
@@ -1581,12 +1693,15 @@ returns a new header and sequence string</p>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.pop"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.pop()</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.rename_inplace"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.rename_inplace()</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.sequences"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.sequences</span></code></a></li>
+<li><a class="reference internal" href="#picea.MultipleSequenceAlignment.shape"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.shape</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.to_fasta"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.to_fasta()</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.to_json"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.to_json()</span></code></a></li>
+<li><a class="reference internal" href="#picea.MultipleSequenceAlignment.to_nexus"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.to_nexus()</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.pairwise_distances"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.pairwise_distances()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#picea.AbstractSequenceCollection"><code class="docutils literal notranslate"><span class="pre">AbstractSequenceCollection</span></code></a><ul>
+<li><a class="reference internal" href="#picea.AbstractSequenceCollection.alphabet"><code class="docutils literal notranslate"><span class="pre">AbstractSequenceCollection.alphabet</span></code></a></li>
 <li><a class="reference internal" href="#picea.AbstractSequenceCollection.headers"><code class="docutils literal notranslate"><span class="pre">AbstractSequenceCollection.headers</span></code></a></li>
 <li><a class="reference internal" href="#picea.AbstractSequenceCollection.iloc"><code class="docutils literal notranslate"><span class="pre">AbstractSequenceCollection.iloc</span></code></a></li>
 <li><a class="reference internal" href="#picea.AbstractSequenceCollection.sequences"><code class="docutils literal notranslate"><span class="pre">AbstractSequenceCollection.sequences</span></code></a></li>

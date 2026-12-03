@@ -268,8 +268,8 @@
 </div>
 <section id="single-sequences">
 <h2>Single sequences<a class="headerlink" href="#single-sequences" title="Link to this heading">¶</a></h2>
-<p>A sequence has a header and a sequence string. When no alphabet is given, picea picks the best matching one (DNA
-or amino acid).</p>
+<p>A sequence has a header and a sequence string. When no alphabet is given, picea picks the best matching one (DNA,
+RNA or amino acid).</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">dna</span> <span class="o">=</span> <span class="n">Sequence</span><span class="p">(</span><span class="s2">"my_gene"</span><span class="p">,</span> <span class="s2">"ATGGCTAGCAAAGGAGAAGAACTTTTCACTGGATAA"</span><span class="p">)</span>
@@ -278,7 +278,7 @@ or amino acid).</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Sequence(header='my_gene', alphabet=Alphabet(name='DNA', members='-?acgtnACGNT'))
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Sequence(header='my_gene', alphabet=Alphabet(name='DNA', members='-?acgtnryswkmbdhvACGTNRYSWKMBDHV'))
 </pre></div>
 </div>
 </div>
