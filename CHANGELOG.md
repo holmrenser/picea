@@ -15,7 +15,21 @@ Breaking changes to sequences and collections:
 - `SequenceAnnotation(sequence=...)` no longer sets `sequence.annotation`, use `Sequence(..., annotation=...)`.
 - Subclasses of `AbstractSequenceCollection` implement `_get`, `_set`, `_set_all` and `__delitem__`.
 
+Breaking changes to annotations and ontologies:
+
+- GFF column 9 attributes and OBO tags are in `element.attributes`, with exact names: `iv["geneID"]` and `term["namespace"]`
+  instead of `iv.geneid` and `term.namespace`. Shortcuts such as `iv.name` (for `Name`) remain.
+- `iv["start"]` etc. raise, use `iv.start`. `iv["ID"]` and `iv["Parent"]` are read-only, with tuples as values.
+- Assigning an undeclared Python attribute (`iv.geneID = "x"`) raises, use `iv["geneID"] = "x"`.
+- `SequenceInterval` and `OntologyTerm` take `attributes=` instead of keyword arguments.
+- GFF `parent=` is no longer read as `Parent=`, and warns. json files written by older versions have lowercase names.
+- GTF written from GFF3 has exact attribute names (`Name`, not `name`).
+- `parse_gff_attribute_string` has no `case_sensitive_attribute_keys` argument. Item access on `DAGElement` is for attributes only.
+
 Added: RNA, IUPAC nucleotide codes, amino acids `BZJUO`, `alphabet=` arguments, `Sequence.replace`.
 
 Fixed: fasta records without sequence are kept with a warning. They used to take the sequence of the next record, or
 raise an error at the end of a file.
+
+Fixed: GFF attribute names keep their case, names such as `start`, `children` and `container` round-trip, and malformed
+column 9 attributes warn instead of raising.

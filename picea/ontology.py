@@ -1,32 +1,38 @@
 import warnings
 from collections import defaultdict
 from itertools import groupby
-from typing import List
+from typing import Any, List, Mapping, Optional
 
-from .dag import DAGElement, DirectedAcyclicGraph
+from .dag import DAGElement, DirectedAcyclicGraph, attribute_shortcut
 
 
 class OntologyTerm(DAGElement):
-    """Single term in an :class:`Ontology`. OBO tags are stored as attributes with list values. ``name`` and ``def``
-    are always present (``None`` when missing). Use ``term["def"]``, since ``def`` is a Python keyword.
+    """Single term in an :class:`Ontology`. OBO tags are attributes with list values, accessed by their exact name:
+    ``term["def"]``, or ``term.attributes`` for all attributes. The ``id``, ``is_a`` and ``relationship`` attributes
+    are read-only.
 
     Args:
         ID (str): Term ID, e.g. ``GO:0008150``
-        parents (List[str]): IDs of parent terms
-        container (Ontology): Ontology the term belongs to
-        **kwargs: OBO tags
+        parents (Optional[List[str]]): IDs of parent terms
+        container (Optional[Ontology]): Ontology the term belongs to
+        attributes (Optional[Mapping[str, Any]]): OBO tags
     """
 
-    _predefined_ontology_elements = ("name", "def")
+    _read_only_attributes = ("id", "is_a", "relationship")
 
-    def __init__(self, ID, parents, container, **kwargs):
-        super().__init__(ID=ID, parents=parents, container=container)
+    name = attribute_shortcut("name")
 
-        for attr in self._predefined_ontology_elements:
-            self[attr] = kwargs.get(attr, None)
+    def __init__(
+        self,
+        ID: str,
+        parents: Optional[List[str]] = None,
+        container: Optional["Ontology"] = None,
+        attributes: Optional[Mapping[str, Any]] = None,
+    ):
+        super().__init__(ID=ID, parents=parents, container=container, attributes=attributes)
 
-        for key, value in kwargs.items():
-            self[key] = value
+    def _graph_attributes(self):
+        return dict(id=[self.ID])
 
 
 class Ontology(DirectedAcyclicGraph):
@@ -58,8 +64,8 @@ class Ontology(DirectedAcyclicGraph):
 
     def __getitem__(self, ID) -> OntologyTerm:
         term = self._elements[ID]
-        if not term._children and not term._parents and term.__dict__.get("alt_id"):
-            alt_id = term.__dict__.get("alt_id")[0]
+        if not term._children and not term._parents and term._attributes.get("alt_id"):
+            alt_id = term._attributes["alt_id"][0]
             term = self._elements[alt_id]
             warnings.warn(f"Accessed GO term by alt ID {ID}, " f"returning main GO term with ID {alt_id}")
         return term
@@ -112,14 +118,17 @@ class Ontology(DirectedAcyclicGraph):
                     parents.append(go_id)
 
             alt_ids = {*attributes.pop("alt_id", []), ID}
+            relations = {name: attributes.pop(name) for name in ("is_a", "relationship") if name in attributes}
             for alt_id in alt_ids:
-                ontology[alt_id] = OntologyTerm(
+                other_ids = [other_id for other_id in alt_ids if other_id != alt_id]
+                term = OntologyTerm(
                     ID=alt_id,
-                    parents=parents,
+                    parents=list(parents),
                     container=ontology,
-                    alt_id=[id for id in alt_ids if id != alt_id],
-                    **attributes,
+                    attributes={**attributes, **({"alt_id": other_ids} if other_ids else {})},
                 )
+                term._attributes.update({name: list(values) for name, values in relations.items()})
+                ontology[alt_id] = term
 
         for ontology_term in ontology:
             for parent_id in ontology_term._parents:

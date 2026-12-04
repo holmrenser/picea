@@ -22,8 +22,9 @@ from picea import SequenceAnnotation, SequenceInterval
 # %% [markdown]
 # ## Single intervals
 #
-# One GFF3 line corresponds to one interval. The first eight columns become attributes, and so does every key in
-# the ninth column. Attribute keys are lowercased (except `ID`) and attribute values are always lists.
+# One GFF3 line corresponds to one interval. The first eight columns are Python attributes. The attributes in
+# the ninth column are accessed by their exact name with `interval["Name"]`, and their values are always lists.
+# Attributes that are predefined by GFF3 also have a lowercase shortcut, such as `interval.name`.
 
 # %%
 interval = SequenceInterval.from_gff_line("ctg123\t.\tgene\t1000\t9000\t.\t+\t.\tID=gene00001;Name=EDEN")
@@ -31,6 +32,10 @@ interval
 
 # %%
 interval.seqid, interval.start, interval.end, interval.strand, interval.name
+
+# %%
+interval["geneID"] = "EDEN1"
+interval.attributes
 
 # %%
 interval.to_gff_line()

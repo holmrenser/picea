@@ -1,21 +1,116 @@
 """Direct Acyclic Graphs"""
 
 from collections import defaultdict
+from collections.abc import Mapping, MutableMapping
 from copy import deepcopy
-from typing import Callable, DefaultDict, Dict, Hashable, Iterable, List, Optional
+from typing import Any, Callable, DefaultDict, Dict, Hashable, Iterable, Iterator, List, Optional, Tuple, Union
 from warnings import warn
+
+
+class Attributes(MutableMapping):
+    """Attributes of a :class:`DAGElement`: a mapping of exact (case-sensitive) names to lists of values. A single value
+    is stored as a list with one value.
+
+    Attributes that are part of the graph, such as the ID of the element, are read-only and have tuples as values.
+    """
+
+    def __init__(self, element: "DAGElement") -> None:
+        self._element = element
+
+    def __getitem__(self, name: str) -> Union[List[Any], Tuple[Any, ...]]:
+        if name in self._element._read_only_attributes:
+            values = self._element._graph_attributes().get(name) or self._element._attributes.get(name)
+            if not values:
+                raise KeyError(name)
+            return tuple(values)
+        return self._element._attributes[name]
+
+    def __setitem__(self, name: str, value: Any) -> None:
+        self._check_writable(name)
+        self._element._attributes[name] = as_attribute_values(name, value)
+
+    def __delitem__(self, name: str) -> None:
+        self._check_writable(name)
+        del self._element._attributes[name]
+
+    def __iter__(self) -> Iterator[str]:
+        graph_attributes = [name for name, values in self._element._graph_attributes().items() if values]
+        yield from graph_attributes
+        yield from (name for name in self._element._attributes if name not in graph_attributes)
+
+    def __len__(self) -> int:
+        return sum(1 for _ in self)
+
+    def __repr__(self) -> str:
+        return repr(dict(self))
+
+    def _check_writable(self, name: str) -> None:
+        if name in self._element._read_only_attributes:
+            raise KeyError(f'Attribute "{name}" is read-only')
+
+
+def as_attribute_values(name: str, value: Any) -> List[Any]:
+    """Check an attribute, and convert its value to a list
+
+    Args:
+        name (str): Attribute name
+        value (Any): Single value, or list/tuple of values
+
+    Returns:
+        List[Any]: New list of values
+    """
+    if not isinstance(name, str):
+        raise TypeError(f"Attribute names must be str, not {type(name).__name__}")
+    if not name:
+        raise ValueError("Attribute names can not be empty")
+    values = list(value) if isinstance(value, (list, tuple)) else [value]
+    if not values:
+        raise ValueError(f'Attribute "{name}" has no values, use del to remove it')
+    if any(v is None for v in values):
+        raise TypeError(f'Values of attribute "{name}" can not be None, use del to remove it')
+    return values
+
+
+def attribute_shortcut(name: str) -> property:
+    """Property for a predefined attribute: ``None`` if the attribute is missing, setting ``None`` removes it
+
+    Args:
+        name (str): Attribute name
+
+    Returns:
+        property: Property
+    """
+
+    def getter(self) -> Optional[List[Any]]:
+        return self._attributes.get(name)
+
+    def setter(self, value: Any) -> None:
+        if value is None:
+            self._attributes.pop(name, None)
+        else:
+            self.attributes[name] = value
+
+    return property(getter, setter, doc=f"Values of the ``{name}`` attribute, ``None`` if it is missing")
 
 
 class DAGElement:
     """Element in a :class:`DirectedAcyclicGraph`, intended to be used as base class. Elements refer to their
     parents and children by ID, and keep a reference to the graph (container) they belong to.
 
+    Elements have attributes, see :class:`Attributes`. ``element[name]`` is shorthand for ``element.attributes[name]``.
+
     Args:
         ID (str): Unique identifier
         container (DirectedAcyclicGraph): Graph the element belongs to
         children (List[str], optional): IDs of child elements
         parents (List[str], optional): IDs of parent elements
+        attributes (Mapping[str, Any], optional): Attribute names and values
     """
+
+    # Python attributes that can be assigned, other than properties and names that start with an underscore
+    _fields: Tuple[str, ...] = ()
+    # Names in attributes that can not be assigned
+    _read_only_attributes: Tuple[str, ...] = ()
 
     def __init__(
         self,
@@ -23,6 +118,7 @@ class DAGElement:
         container: "DirectedAcyclicGraph",
         children: List[str] = None,
         parents: List[str] = None,
+        attributes: Optional[Mapping[str, Any]] = None,
     ):
         self._ID = ID
         self._original_ID = ID
@@ -33,16 +129,53 @@ class DAGElement:
         if parents is None:
             parents = []
         self._parents = parents
+        self._attributes: Dict[str, List[Any]] = dict()
+        self.attributes.update(attributes or {})
 
     def __repr__(self):
         classname = type(self).__name__
         return f"<{classname} ID={self.ID} at {hex(id(self))}>"
 
-    def __getitem__(self, key):
-        return self.__dict__[key]
+    def _graph_attributes(self) -> Dict[str, List[str]]:
+        """Read-only attributes that follow from the graph"""
+        return dict()
 
-    def __setitem__(self, key, value):
-        self.__dict__[key] = value
+    @property
+    def attributes(self) -> Attributes:
+        """Attributes of the element, with exact names"""
+        return Attributes(self)
+
+    def _check_reserved(self, name: str) -> None:
+        if name in self._fields:
+            raise KeyError(
+                f'Use element.{name} for the {name} field, and element.attributes["{name}"] for an attribute'
+            )
+
+    def __getitem__(self, name: str) -> Union[List[Any], Tuple[Any, ...]]:
+        self._check_reserved(name)
+        return self.attributes[name]
+
+    def __setitem__(self, name: str, value: Any) -> None:
+        self._check_reserved(name)
+        self.attributes[name] = value
+
+    def __delitem__(self, name: str) -> None:
+        self._check_reserved(name)
+        del self.attributes[name]
+
+    def __getattr__(self, name: str) -> Any:
+        # only called if there is no such Python attribute
+        message = f"{type(self).__name__} has no attribute '{name}'"
+        if not name.startswith("_") and name in self._attributes:
+            message += f', use ["{name}"]'
+        raise AttributeError(message)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if not name.startswith("_") and name not in self._fields and not hasattr(type(self), name):
+            raise AttributeError(
+                f"{type(self).__name__} has no attribute '{name}', use [\"{name}\"] to set an attribute"
+            )
+        super().__setattr__(name, value)
 
     def __deepcopy__(self, memo):
         """
@@ -53,7 +186,7 @@ class DAGElement:
         for key, value in vars(self).items():
             # _container is strictly a reference, do not deepcopy
             if key != "_container":
-                new_element[key] = deepcopy(value)
+                new_element.__dict__[key] = deepcopy(value)
         return new_element
 
     @property
