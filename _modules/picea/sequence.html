@@ -248,6 +248,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">ABCMeta</span><span class="p">,</span> <span class="n">abstractmethod</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span><span class="p">,</span> <span class="n">defaultdict</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">replace</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">itertools</span><span class="w"> </span><span class="kn">import</span> <span class="n">chain</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">subprocess</span><span class="w"> </span><span class="kn">import</span> <span class="n">PIPE</span><span class="p">,</span> <span class="n">Popen</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">TypeVar</span><span class="p">,</span> <span class="n">Union</span>
@@ -257,7 +258,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy.typing</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">npt</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.dag</span><span class="w"> </span><span class="kn">import</span> <span class="n">DAGElement</span><span class="p">,</span> <span class="n">DirectedAcyclicGraph</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.dag</span><span class="w"> </span><span class="kn">import</span> <span class="n">DAGElement</span><span class="p">,</span> <span class="n">DirectedAcyclicGraph</span><span class="p">,</span> <span class="n">attribute_shortcut</span>
 
 <span class="n">SequenceType</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"SequenceType"</span><span class="p">)</span>  <span class="c1"># Used for multiple dispatch</span>
 
@@ -609,32 +610,16 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">format_gff_attribute_string</span><span class="p">(</span><span class="n">attributes</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Format attributes as a GFF3 column 9 string (``key=value;``). Predefined GFF3 attributes are capitalized, and</span>
-<span class="sd">    ``ID`` and ``Parent`` are written first.</span>
+<span class="w">    </span><span class="sd">"""Format attributes as a GFF3 column 9 string (``key=value;``). ``ID`` and ``Parent`` are written first.</span>
 
 <span class="sd">    Args:</span>
-<span class="sd">        attributes (Dict[str, Iterable[Union[int, str, float]]]): Attribute names and values, must contain ``ID``</span>
+<span class="sd">        attributes (Dict[str, Iterable[Union[int, str, float]]]): Attribute names and values</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        str: GFF3 attribute string</span>
 <span class="sd">    """</span>
-    <span class="n">partially_formatted</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="p">(</span><span class="n">key</span><span class="o">.</span><span class="n">capitalize</span><span class="p">()</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">SequenceInterval</span><span class="o">.</span><span class="n">_predefined_gff3_attributes</span> <span class="k">else</span> <span class="n">key</span><span class="p">):</span> <span class="n">encode_attribute_value</span><span class="p">(</span>
-            <span class="n">value</span>
-        <span class="p">)</span>
-        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">attributes</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-    <span class="p">}</span>
-    <span class="n">partially_formatted</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span> <span class="o">=</span> <span class="n">partially_formatted</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"Id"</span><span class="p">)</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">sort_key</span><span class="p">(</span><span class="n">key</span><span class="p">):</span>
-        <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"ID"</span><span class="p">:</span>
-            <span class="k">return</span> <span class="mi">0</span>
-        <span class="k">elif</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"Parent"</span><span class="p">:</span>
-            <span class="k">return</span> <span class="mi">1</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">return</span> <span class="mi">2</span>
-
-    <span class="k">return</span> <span class="s2">";"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">partially_formatted</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">partially_formatted</span><span class="o">.</span><span class="n">keys</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="n">sort_key</span><span class="p">))</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">attributes</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">name</span><span class="p">:</span> <span class="p">{</span><span class="s2">"ID"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"Parent"</span><span class="p">:</span> <span class="mi">1</span><span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+    <span class="k">return</span> <span class="s2">";"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">quote_gff3</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">encode_attribute_value</span><span class="p">(</span><span class="n">attributes</span><span class="p">[</span><span class="n">name</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"."</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">unquote_gff3</span><span class="p">(</span><span class="n">attribute_value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -693,50 +678,75 @@
     <span class="k">return</span> <span class="n">attributes</span>
 
 
+<span class="k">class</span><span class="w"> </span><span class="nc">FileProblems</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Collects problems in a file, to warn once per kind of problem"""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_lines</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">line_number</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Add a problem</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            kind (str): Description of the problem</span>
+<span class="sd">            line_number (Optional[int]): Line number (0-based)</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_lines</span><span class="p">[</span><span class="n">kind</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line_number</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">warn</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">n_lines</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Warn about all problems</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            n_lines (int): Number of line numbers to mention</span>
+<span class="sd">        """</span>
+        <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">line_numbers</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lines</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">numbers</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">number</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">number</span> <span class="ow">in</span> <span class="n">line_numbers</span><span class="p">[:</span><span class="n">n_lines</span><span class="p">]</span> <span class="k">if</span> <span class="n">number</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">]</span>
+            <span class="n">where</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">" (line </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">numbers</span><span class="p">)</span><span class="si">}{</span><span class="s1">', ...'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="n">line_numbers</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">n_lines</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">numbers</span> <span class="k">else</span> <span class="s2">""</span>
+            <span class="n">warn</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">line_numbers</span><span class="p">)</span><span class="si">}</span><span class="s2"> time(s)</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">parse_gff_attribute_string</span><span class="p">(</span>
-    <span class="n">gff_attribute_string</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">case_sensitive_attribute_keys</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">gff_attribute_string</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">problems</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">FileProblems</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">line_number</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""Parse a GFF3 column 9 string (``key=value;``) into a dictionary.</span>
 
-<span class="sd">    Keys are lowercased (except ``ID``), and keys that collide with the eight fixed GFF3 columns get an underscore</span>
-<span class="sd">    prefix. Values are split on commas and percent-decoded, so every value is a list. See "Column 9: Attributes" in</span>
+<span class="sd">    Names are case sensitive. Values are split on commas, so every value is a list. Names and values are</span>
+<span class="sd">    percent-decoded. See "Column 9: Attributes" in</span>
 <span class="sd">    https://github.com/The-Sequence-Ontology/Specifications/blob/master/gff3.md</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; dict(parse_gff_attribute_string('ID=g1;geneID=x;Note=a%2Cb,c'))</span>
+<span class="sd">        {'ID': ['g1'], 'geneID': ['x'], 'Note': ['a,b', 'c']}</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        gff_attribute_string (str): GFF3 attribute string</span>
-<span class="sd">        case_sensitive_attribute_keys (bool): Currently unused</span>
+<span class="sd">        problems (Optional[FileProblems]): Collects problems. Problems are immediately warned about when not given.</span>
+<span class="sd">        line_number (Optional[int]): Line number, used to describe problems</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Dict[str, List[str]]: Attribute names and values</span>
 <span class="sd">    """</span>
-    <span class="n">attributes</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
+    <span class="n">attributes</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">gff_attribute_string</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"."</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">attributes</span>
-    <span class="k">for</span> <span class="n">string_part</span> <span class="ow">in</span> <span class="n">gff_attribute_string</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">):</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">string_part</span><span class="p">:</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">problems</span> <span class="k">if</span> <span class="n">problems</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">FileProblems</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">fragment</span> <span class="ow">in</span> <span class="n">gff_attribute_string</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">fragment</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
             <span class="k">continue</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="o">=</span> <span class="n">string_part</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="n">maxsplit</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-            <span class="nb">print</span><span class="p">(</span><span class="n">gff_attribute_string</span><span class="p">,</span> <span class="n">string_part</span><span class="p">)</span>
-            <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">. Offending string part: </span><span class="si">{</span><span class="n">string_part</span><span class="si">}</span><span class="s2">. "</span> <span class="sa">f</span><span class="s2">"Offending attribute string: </span><span class="si">{</span><span class="n">gff_attribute_string</span><span class="si">}</span><span class="s2">"</span>
-            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
-        <span class="c1"># The gff spec lists the predefined attribute fields as starting with</span>
-        <span class="c1"># a capital letter, but we process in lowercase so we don't miss</span>
-        <span class="c1"># anything from poorly formatted files. When writing to gff we convert</span>
-        <span class="c1"># back to a capital</span>
-        <span class="c1"># EXCEPT FOR THE ID ATTRIBUTE, since lowercase id is reserved in python</span>
-        <span class="k">if</span> <span class="n">key</span> <span class="o">!=</span> <span class="s2">"ID"</span><span class="p">:</span>
-            <span class="n">key</span> <span class="o">=</span> <span class="n">key</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-        <span class="c1"># First eight columns have predefined names which can collide with what</span>
-        <span class="c1"># is in the 9th column. Solution is to prefix collisions in the 9th</span>
-        <span class="c1"># column with underscore. E.g. 'score' becomes '_score' because 'score'</span>
-        <span class="c1"># is the predefined name of the 6th column</span>
-        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">SequenceInterval</span><span class="o">.</span><span class="n">_fixed_gff3_fields</span><span class="p">:</span>
-            <span class="n">key</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"_</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">"</span>
-        <span class="k">for</span> <span class="n">value_part</span> <span class="ow">in</span> <span class="n">decode_attribute_value</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
-            <span class="n">attributes</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">value_part</span><span class="p">)</span>
+        <span class="n">name</span><span class="p">,</span> <span class="n">separator</span><span class="p">,</span> <span class="n">value</span> <span class="o">=</span> <span class="n">fragment</span><span class="o">.</span><span class="n">lstrip</span><span class="p">()</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"="</span><span class="p">)</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="n">unquote_gff3</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">separator</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">name</span><span class="p">:</span>
+            <span class="n">found</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"Dropped GFF attribute without name or value, the file will not round-trip"</span><span class="p">,</span> <span class="n">line_number</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">attributes</span><span class="p">:</span>
+            <span class="n">found</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="s2">"Merged repeated GFF attribute, the file will not round-trip"</span><span class="p">,</span> <span class="n">line_number</span><span class="p">)</span>
+        <span class="n">attributes</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">decode_attribute_value</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">attributes</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">reserved</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"Parent"</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="n">reserved</span> <span class="ow">and</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="n">reserved</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">and</span> <span class="n">reserved</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">attributes</span><span class="p">:</span>
+                <span class="n">found</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="sa">f</span><span class="s1">'GFF attribute "</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">" is not "</span><span class="si">{</span><span class="n">reserved</span><span class="si">}</span><span class="s1">": names are case sensitive'</span><span class="p">,</span> <span class="n">line_number</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">problems</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">found</span><span class="o">.</span><span class="n">warn</span><span class="p">()</span>
     <span class="k">return</span> <span class="n">attributes</span>
 
 
@@ -853,7 +863,7 @@
             <span class="n">intervals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">SequenceInterval</span><span class="o">.</span><span class="n">from_gtf_line</span><span class="p">(</span><span class="n">gtf_line</span><span class="o">=</span><span class="n">line</span><span class="p">,</span> <span class="n">line_number</span><span class="o">=</span><span class="n">line_number</span><span class="p">))</span>
 
         <span class="k">def</span><span class="w"> </span><span class="nf">first_value</span><span class="p">(</span><span class="n">interval</span><span class="p">:</span> <span class="s2">"SequenceInterval"</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-            <span class="n">values</span> <span class="o">=</span> <span class="n">interval</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+            <span class="n">values</span> <span class="o">=</span> <span class="n">interval</span><span class="o">.</span><span class="n">_attributes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">values</span> <span class="k">else</span> <span class="kc">None</span>
 
         <span class="c1"># GTF lines have no IDs: genes and transcripts are identified by their gene_id and transcript_id attributes,</span>
@@ -887,7 +897,7 @@
             <span class="k">else</span><span class="p">:</span>
                 <span class="k">if</span> <span class="n">gene_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">gene_ids</span> <span class="ow">and</span> <span class="n">gene_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">new_genes</span><span class="p">:</span>
                     <span class="n">new_genes</span><span class="p">[</span><span class="n">gene_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">SequenceInterval</span><span class="o">.</span><span class="n">_spanning_interval</span><span class="p">(</span>
-                        <span class="n">interval</span><span class="p">,</span> <span class="n">ID</span><span class="o">=</span><span class="n">gene_id</span><span class="p">,</span> <span class="n">interval_type</span><span class="o">=</span><span class="s2">"gene"</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">gene_id</span><span class="o">=</span><span class="p">[</span><span class="n">gene_id</span><span class="p">]</span>
+                        <span class="n">interval</span><span class="p">,</span> <span class="n">ID</span><span class="o">=</span><span class="n">gene_id</span><span class="p">,</span> <span class="n">interval_type</span><span class="o">=</span><span class="s2">"gene"</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">attributes</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">gene_id</span><span class="o">=</span><span class="n">gene_id</span><span class="p">)</span>
                     <span class="p">)</span>
                     <span class="n">ordered_intervals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">new_genes</span><span class="p">[</span><span class="n">gene_id</span><span class="p">])</span>
                 <span class="k">if</span> <span class="n">transcript_id</span> <span class="ow">and</span> <span class="n">transcript_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">transcript_ids</span> <span class="ow">and</span> <span class="n">transcript_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">new_transcripts</span><span class="p">:</span>
@@ -896,8 +906,7 @@
                         <span class="n">ID</span><span class="o">=</span><span class="n">transcript_id</span><span class="p">,</span>
                         <span class="n">interval_type</span><span class="o">=</span><span class="s2">"mRNA"</span><span class="p">,</span>
                         <span class="n">parent</span><span class="o">=</span><span class="p">[</span><span class="n">gene_id</span><span class="p">],</span>
-                        <span class="n">gene_id</span><span class="o">=</span><span class="p">[</span><span class="n">gene_id</span><span class="p">],</span>
-                        <span class="n">transcript_id</span><span class="o">=</span><span class="p">[</span><span class="n">transcript_id</span><span class="p">],</span>
+                        <span class="n">attributes</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">gene_id</span><span class="o">=</span><span class="n">gene_id</span><span class="p">,</span> <span class="n">transcript_id</span><span class="o">=</span><span class="n">transcript_id</span><span class="p">),</span>
                     <span class="p">)</span>
                     <span class="n">ordered_intervals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">new_transcripts</span><span class="p">[</span><span class="n">transcript_id</span><span class="p">])</span>
                 <span class="n">parent_id</span> <span class="o">=</span> <span class="n">transcript_id</span> <span class="ow">or</span> <span class="n">gene_id</span>
@@ -967,6 +976,7 @@
         <span class="k">if</span> <span class="n">filename</span><span class="p">:</span>
             <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span> <span class="k">as</span> <span class="n">filehandle</span><span class="p">:</span>
                 <span class="n">string</span> <span class="o">=</span> <span class="n">filehandle</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+        <span class="n">problems</span> <span class="o">=</span> <span class="n">FileProblems</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">line_number</span><span class="p">,</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">string</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)):</span>
             <span class="n">line</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="p">:</span>
@@ -980,9 +990,14 @@
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">header</span> <span class="o">=</span> <span class="kc">False</span>
 
-            <span class="n">interval</span> <span class="o">=</span> <span class="n">SequenceInterval</span><span class="o">.</span><span class="n">from_gff_line</span><span class="p">(</span><span class="n">gff_line</span><span class="o">=</span><span class="n">line</span><span class="p">,</span> <span class="n">line_number</span><span class="o">=</span><span class="n">line_number</span><span class="p">)</span>
+            <span class="n">interval</span> <span class="o">=</span> <span class="n">SequenceInterval</span><span class="o">.</span><span class="n">from_gff_line</span><span class="p">(</span>
+                <span class="n">gff_line</span><span class="o">=</span><span class="n">line</span><span class="p">,</span>
+                <span class="n">line_number</span><span class="o">=</span><span class="n">line_number</span><span class="p">,</span>
+                <span class="n">attribute_parser</span><span class="o">=</span><span class="n">partial</span><span class="p">(</span><span class="n">parse_gff_attribute_string</span><span class="p">,</span> <span class="n">problems</span><span class="o">=</span><span class="n">problems</span><span class="p">,</span> <span class="n">line_number</span><span class="o">=</span><span class="n">line_number</span><span class="p">),</span>
+            <span class="p">)</span>
             <span class="n">interval</span><span class="o">.</span><span class="n">_container</span> <span class="o">=</span> <span class="n">sequence_annotation</span>
             <span class="n">sequence_annotation</span><span class="p">[</span><span class="n">interval</span><span class="o">.</span><span class="n">ID</span><span class="p">]</span> <span class="o">=</span> <span class="n">interval</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">warn</span><span class="p">()</span>
 
         <span class="k">if</span> <span class="n">link_parents</span><span class="p">:</span>
             <span class="n">sequence_annotation</span><span class="o">.</span><span class="n">_link_parents</span><span class="p">()</span>
@@ -1072,9 +1087,10 @@
 <span class="sd">    GFF3 or GTF file.</span>
 
 <span class="sd">    The eight fixed GFF3 columns are stored as attributes (``seqid``, ``source``, ``interval_type``, ``start``,</span>
-<span class="sd">    ``end``, ``score``, ``strand``, ``phase``). Column 9 attributes are stored as additional attributes with</span>
-<span class="sd">    lowercase keys (except ``ID``) and list values, and can also be accessed by key (``interval["name"]``).</span>
-<span class="sd">    Predefined GFF3 attributes that are not set are ``None``.</span>
+<span class="sd">    ``end``, ``score``, ``strand``, ``phase``). Column 9 attributes are accessed by their exact name and have list</span>
+<span class="sd">    values: ``interval["geneID"]``, or ``interval.attributes`` for all attributes. Predefined GFF3 attributes are also</span>
+<span class="sd">    available in lowercase (``interval.name`` for ``Name``), and are ``None`` when missing. The ``ID`` and ``Parent``</span>
+<span class="sd">    attributes are read-only.</span>
 
 <span class="sd">    Examples:</span>
 <span class="sd">        &gt;&gt;&gt; interval = SequenceInterval.from_gff_line("ctg1\\t.\\tgene\\t1000\\t9000\\t.\\t+\\t.\\tID=gene1;Name=EDEN")</span>
@@ -1082,6 +1098,9 @@
 <span class="sd">        ('gene', 1000, 9000, '+')</span>
 <span class="sd">        &gt;&gt;&gt; interval.name</span>
 <span class="sd">        ['EDEN']</span>
+<span class="sd">        &gt;&gt;&gt; interval["geneID"] = "x"</span>
+<span class="sd">        &gt;&gt;&gt; interval.attributes</span>
+<span class="sd">        {'ID': ('gene1',), 'Name': ['EDEN'], 'geneID': ['x']}</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        ID (Optional[str]): Unique identifier</span>
@@ -1095,23 +1114,11 @@
 <span class="sd">        phase (Optional[str]): Phase of CDS intervals: ``0``, ``1``, ``2`` or ``.``</span>
 <span class="sd">        children (Optional[List[str]]): IDs of child intervals</span>
 <span class="sd">        container (Optional[SequenceAnnotation]): Annotation the interval belongs to</span>
-<span class="sd">        **kwargs: Additional attributes. ``parent`` is the list of parent interval IDs.</span>
+<span class="sd">        parent (Optional[Union[List[str], str]]): IDs of parent intervals</span>
+<span class="sd">        attributes (Optional[Mapping[str, Any]]): Column 9 attributes, other than ``ID`` and ``Parent``</span>
 <span class="sd">    """</span>
 
-    <span class="n">_predefined_gff3_attributes</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="s2">"ID"</span><span class="p">,</span>
-        <span class="s2">"name"</span><span class="p">,</span>
-        <span class="s2">"alias"</span><span class="p">,</span>
-        <span class="s2">"parent"</span><span class="p">,</span>
-        <span class="s2">"target"</span><span class="p">,</span>
-        <span class="s2">"gap"</span><span class="p">,</span>
-        <span class="s2">"derives_from"</span><span class="p">,</span>
-        <span class="s2">"note"</span><span class="p">,</span>
-        <span class="s2">"dbxref"</span><span class="p">,</span>
-        <span class="s2">"ontology_term"</span><span class="p">,</span>
-        <span class="s2">"is_circular"</span><span class="p">,</span>
-    <span class="p">)</span>
-    <span class="n">_fixed_gff3_fields</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">_fields</span> <span class="o">=</span> <span class="p">(</span>
         <span class="s2">"seqid"</span><span class="p">,</span>
         <span class="s2">"source"</span><span class="p">,</span>
         <span class="s2">"interval_type"</span><span class="p">,</span>
@@ -1121,7 +1128,18 @@
         <span class="s2">"strand"</span><span class="p">,</span>
         <span class="s2">"phase"</span><span class="p">,</span>
     <span class="p">)</span>
+    <span class="n">_read_only_attributes</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"Parent"</span><span class="p">)</span>
     <span class="n">_gtf_interval_types</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">mRNA</span><span class="o">=</span><span class="s2">"transcript"</span><span class="p">)</span>
+
+    <span class="n">name</span> <span class="o">=</span> <span class="n">attribute_shortcut</span><span class="p">(</span><span class="s2">"Name"</span><span class="p">)</span>
+    <span class="n">alias</span> <span class="o">=</span> <span class="n">attribute_shortcut</span><span class="p">(</span><span class="s2">"Alias"</span><span class="p">)</span>
+    <span class="n">target</span> <span class="o">=</span> <span class="n">attribute_shortcut</span><span class="p">(</span><span class="s2">"Target"</span><span class="p">)</span>
+    <span class="n">gap</span> <span class="o">=</span> <span class="n">attribute_shortcut</span><span class="p">(</span><span class="s2">"Gap"</span><span class="p">)</span>
+    <span class="n">derives_from</span> <span class="o">=</span> <span class="n">attribute_shortcut</span><span class="p">(</span><span class="s2">"Derives_from"</span><span class="p">)</span>
+    <span class="n">note</span> <span class="o">=</span> <span class="n">attribute_shortcut</span><span class="p">(</span><span class="s2">"Note"</span><span class="p">)</span>
+    <span class="n">dbxref</span> <span class="o">=</span> <span class="n">attribute_shortcut</span><span class="p">(</span><span class="s2">"Dbxref"</span><span class="p">)</span>
+    <span class="n">ontology_term</span> <span class="o">=</span> <span class="n">attribute_shortcut</span><span class="p">(</span><span class="s2">"Ontology_term"</span><span class="p">)</span>
+    <span class="n">is_circular</span> <span class="o">=</span> <span class="n">attribute_shortcut</span><span class="p">(</span><span class="s2">"Is_circular"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -1136,10 +1154,11 @@
         <span class="n">phase</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">children</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">container</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">SequenceAnnotation</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
+        <span class="n">parent</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">attributes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
-        <span class="n">parents</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"parent"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">ID</span><span class="o">=</span><span class="n">ID</span><span class="p">,</span> <span class="n">children</span><span class="o">=</span><span class="n">children</span><span class="p">,</span> <span class="n">container</span><span class="o">=</span><span class="n">container</span><span class="p">,</span> <span class="n">parents</span><span class="o">=</span><span class="n">parents</span><span class="p">)</span>
+        <span class="n">parents</span> <span class="o">=</span> <span class="p">[</span><span class="n">parent</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">parent</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">ID</span><span class="o">=</span><span class="n">ID</span><span class="p">,</span> <span class="n">children</span><span class="o">=</span><span class="n">children</span><span class="p">,</span> <span class="n">container</span><span class="o">=</span><span class="n">container</span><span class="p">,</span> <span class="n">parents</span><span class="o">=</span><span class="n">parents</span><span class="p">,</span> <span class="n">attributes</span><span class="o">=</span><span class="n">attributes</span><span class="p">)</span>
 
         <span class="c1"># Standard gff fields</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">seqid</span> <span class="o">=</span> <span class="n">seqid</span>
@@ -1151,16 +1170,8 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">strand</span> <span class="o">=</span> <span class="n">strand</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">phase</span> <span class="o">=</span> <span class="n">phase</span>
 
-        <span class="c1"># Set attributes with predefined meanings in the gff spec to None</span>
-        <span class="k">for</span> <span class="n">attr</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_predefined_gff3_attributes</span><span class="p">:</span>
-            <span class="c1"># ID and parent are handled separately in DAG superclass</span>
-            <span class="k">if</span> <span class="n">attr</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"ID"</span><span class="p">,</span> <span class="s2">"parent"</span><span class="p">}:</span>
-                <span class="k">continue</span>
-            <span class="bp">self</span><span class="p">[</span><span class="n">attr</span><span class="p">]</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">attr</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-
-        <span class="c1"># Any additional attributes</span>
-        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="bp">self</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_graph_attributes</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">ID</span><span class="o">=</span><span class="p">[]</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">ID</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">ID</span><span class="p">],</span> <span class="n">Parent</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_parents</span> <span class="ow">or</span> <span class="p">[])</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="k">return</span> <span class="p">(</span>
@@ -1184,31 +1195,9 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_parents</span> <span class="o">=</span> <span class="n">parent_ID</span>
 
     <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">gff_attributes</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">"""Column 9 attributes as a dictionary, including ``ID`` and ``Parent``. Attributes that are ``None`` are left</span>
-<span class="sd">        out.</span>
-<span class="sd">        """</span>
-        <span class="n">gff_attributes</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="n">attr</span><span class="p">:</span> <span class="bp">self</span><span class="p">[</span><span class="n">attr</span><span class="p">]</span>  <span class="c1"># dictionary comprehension</span>
-            <span class="k">for</span> <span class="n">attr</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span>
-            <span class="k">if</span> <span class="n">attr</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fixed_gff3_fields</span>  <span class="c1"># skip column 1-8 in gff3</span>
-            <span class="ow">and</span> <span class="n">attr</span>
-            <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span>
-                <span class="s2">"_parents"</span><span class="p">,</span>
-                <span class="s2">"_children"</span><span class="p">,</span>
-                <span class="s2">"_container"</span><span class="p">,</span>
-                <span class="s2">"_ID"</span><span class="p">,</span>
-                <span class="s2">"_original_ID"</span><span class="p">,</span>
-            <span class="p">)</span>  <span class="c1"># internal use only</span>
-            <span class="ow">and</span> <span class="bp">self</span><span class="p">[</span><span class="n">attr</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>  <span class="c1"># no empty attributes</span>
-        <span class="p">}</span>
-
-        <span class="c1"># Add attributes handled by DAG</span>
-        <span class="n">gff_attributes</span><span class="p">[</span><span class="s2">"ID"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">ID</span><span class="p">]</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parents</span><span class="p">:</span>
-            <span class="n">gff_attributes</span><span class="p">[</span><span class="s2">"Parent"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parents</span>
-
-        <span class="k">return</span> <span class="n">gff_attributes</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">gff_attributes</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Column 9 attributes as a dictionary of lists, including ``ID`` and ``Parent``"""</span>
+        <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">values</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">attributes</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">gtf_attributes</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
@@ -1233,7 +1222,12 @@
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_spanning_interval</span><span class="p">(</span>
-        <span class="bp">cls</span><span class="p">,</span> <span class="n">child</span><span class="p">:</span> <span class="s2">"SequenceInterval"</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">interval_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">parent</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="o">**</span><span class="n">attributes</span>
+        <span class="bp">cls</span><span class="p">,</span>
+        <span class="n">child</span><span class="p">:</span> <span class="s2">"SequenceInterval"</span><span class="p">,</span>
+        <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">interval_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">parent</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
+        <span class="n">attributes</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"SequenceInterval"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Create an interval (e.g. a gene) on the same sequence and strand as ``child``, starting with the span of</span>
 <span class="sd">        ``child``"""</span>
@@ -1248,7 +1242,7 @@
             <span class="n">strand</span><span class="o">=</span><span class="n">child</span><span class="o">.</span><span class="n">strand</span><span class="p">,</span>
             <span class="n">phase</span><span class="o">=</span><span class="s2">"."</span><span class="p">,</span>
             <span class="n">parent</span><span class="o">=</span><span class="n">parent</span><span class="p">,</span>
-            <span class="o">**</span><span class="n">attributes</span><span class="p">,</span>
+            <span class="n">attributes</span><span class="o">=</span><span class="n">attributes</span><span class="p">,</span>
         <span class="p">)</span>
 
 <div class="viewcode-block" id="SequenceInterval.from_gtf_line">
@@ -1367,6 +1361,7 @@
         <span class="n">attributes</span> <span class="o">=</span> <span class="n">attribute_parser</span><span class="p">(</span><span class="n">gff_parts</span><span class="p">[</span><span class="mi">8</span><span class="p">])</span>
 
         <span class="n">ID</span> <span class="o">=</span> <span class="n">attributes</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"ID"</span><span class="p">,</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">())])[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">parent</span> <span class="o">=</span> <span class="n">attributes</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"Parent"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
 
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
             <span class="n">seqid</span><span class="o">=</span><span class="n">seqid</span><span class="p">,</span>
@@ -1378,7 +1373,8 @@
             <span class="n">strand</span><span class="o">=</span><span class="n">strand</span><span class="p">,</span>
             <span class="n">phase</span><span class="o">=</span><span class="n">phase</span><span class="p">,</span>
             <span class="n">ID</span><span class="o">=</span><span class="n">ID</span><span class="p">,</span>
-            <span class="o">**</span><span class="n">attributes</span><span class="p">,</span>
+            <span class="n">parent</span><span class="o">=</span><span class="n">parent</span><span class="p">,</span>
+            <span class="n">attributes</span><span class="o">=</span><span class="n">attributes</span><span class="p">,</span>
         <span class="p">)</span></div>
 
 
@@ -1427,10 +1423,8 @@
 <span class="sd">        """</span>
         <span class="n">interval_dict</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">interval_dict</span><span class="p">)</span>
         <span class="n">attributes</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">interval_dict</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"attributes"</span><span class="p">,</span> <span class="nb">dict</span><span class="p">()))</span>
-        <span class="n">parent</span> <span class="o">=</span> <span class="n">attributes</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"Parent"</span><span class="p">,</span> <span class="n">attributes</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"parent"</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-            <span class="n">parent</span> <span class="o">=</span> <span class="p">[</span><span class="n">parent</span><span class="p">]</span>
-        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="o">**</span><span class="n">interval_dict</span><span class="p">,</span> <span class="o">**</span><span class="n">attributes</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="n">parent</span><span class="p">)</span></div>
+        <span class="n">parent</span> <span class="o">=</span> <span class="n">attributes</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"Parent"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="o">**</span><span class="n">interval_dict</span><span class="p">,</span> <span class="n">attributes</span><span class="o">=</span><span class="n">attributes</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="n">parent</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="SequenceInterval.to_dict">
@@ -1445,8 +1439,8 @@
 <span class="sd">        Returns:</span>
 <span class="sd">            Dict[str, Any]: Interval dictionary</span>
 <span class="sd">        """</span>
-        <span class="n">attributes</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">gff_attributes</span><span class="p">)</span>
-        <span class="n">attributes</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"ID"</span><span class="p">)</span>
+        <span class="n">attributes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gff_attributes</span>
+        <span class="n">attributes</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"ID"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="n">interval_dict</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
             <span class="n">ID</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">ID</span><span class="p">,</span>
             <span class="n">seqid</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">seqid</span><span class="p">,</span>

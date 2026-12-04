@@ -260,7 +260,7 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#picea.Ontology" title="picea.Ontology"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Ontology</span></code></a>()</p></td>
 <td><p>Ontology such as the Gene Ontology or the Sequence Ontology: a directed acyclic graph of <a class="reference internal" href="#picea.OntologyTerm" title="picea.OntologyTerm"><code class="xref py py-class docutils literal notranslate"><span class="pre">OntologyTerm</span></code></a> objects stored by ID, linked by <code class="docutils literal notranslate"><span class="pre">is_a</span></code> and <code class="docutils literal notranslate"><span class="pre">part_of</span></code> relationships.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#picea.OntologyTerm" title="picea.OntologyTerm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OntologyTerm</span></code></a>(ID, parents, container, **kwargs)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#picea.OntologyTerm" title="picea.OntologyTerm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OntologyTerm</span></code></a>(ID[, parents, container, ...])</p></td>
 <td><p>Single term in an <a class="reference internal" href="#picea.Ontology" title="picea.Ontology"><code class="xref py py-class docutils literal notranslate"><span class="pre">Ontology</span></code></a>.</p></td>
 </tr>
 </tbody>
@@ -388,24 +388,37 @@ alternative ID (<code class="docutils literal notranslate"><span class="pre">alt
 
 <dl class="py class">
 <dt class="sig sig-object py" id="picea.OntologyTerm">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">OntologyTerm</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parents</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">container</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/ontology.html#OntologyTerm"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.OntologyTerm" title="Link to this definition">¶</a></dt>
-<dd><p>Single term in an <a class="reference internal" href="#picea.Ontology" title="picea.Ontology"><code class="xref py py-class docutils literal notranslate"><span class="pre">Ontology</span></code></a>. OBO tags are stored as attributes with list values. <code class="docutils literal notranslate"><span class="pre">name</span></code> and <code class="docutils literal notranslate"><span class="pre">def</span></code>
-are always present (<code class="docutils literal notranslate"><span class="pre">None</span></code> when missing). Use <code class="docutils literal notranslate"><span class="pre">term[&quot;def&quot;]</span></code>, since <code class="docutils literal notranslate"><span class="pre">def</span></code> is a Python keyword.</p>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">OntologyTerm</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">container</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">attributes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/ontology.html#OntologyTerm"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.OntologyTerm" title="Link to this definition">¶</a></dt>
+<dd><p>Single term in an <a class="reference internal" href="#picea.Ontology" title="picea.Ontology"><code class="xref py py-class docutils literal notranslate"><span class="pre">Ontology</span></code></a>. OBO tags are attributes with list values, accessed by their exact name:
+<code class="docutils literal notranslate"><span class="pre">term[&quot;def&quot;]</span></code>, or <code class="docutils literal notranslate"><span class="pre">term.attributes</span></code> for all attributes. The <code class="docutils literal notranslate"><span class="pre">id</span></code>, <code class="docutils literal notranslate"><span class="pre">is_a</span></code> and <code class="docutils literal notranslate"><span class="pre">relationship</span></code> attributes
+are read-only.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Term ID, e.g. <code class="docutils literal notranslate"><span class="pre">GO:0008150</span></code></p></li>
-<li><p><strong>parents</strong> (<em>List</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – IDs of parent terms</p></li>
-<li><p><strong>container</strong> (<a class="reference internal" href="#picea.Ontology" title="picea.Ontology"><em>Ontology</em></a>) – Ontology the term belongs to</p></li>
-<li><p><strong>**kwargs</strong> – OBO tags</p></li>
+<li><p><strong>parents</strong> (<em>Optional</em><em>[</em><em>List</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>]</em>) – IDs of parent terms</p></li>
+<li><p><strong>container</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.Ontology" title="picea.Ontology"><em>Ontology</em></a><em>]</em>) – Ontology the term belongs to</p></li>
+<li><p><strong>attributes</strong> (<em>Optional</em><em>[</em><em>Mapping</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>Any</em><em>]</em><em>]</em>) – OBO tags</p></li>
 </ul>
 </dd>
 </dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="picea.OntologyTerm.name">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">name</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#picea.OntologyTerm.name" title="Link to this definition">¶</a></dt>
+<dd><p>Values of the <code class="docutils literal notranslate"><span class="pre">name</span></code> attribute, <code class="docutils literal notranslate"><span class="pre">None</span></code> if it is missing</p>
+</dd></dl>
+
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.OntologyTerm.ID">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ID</span></span><a class="headerlink" href="#picea.OntologyTerm.ID" title="Link to this definition">¶</a></dt>
 <dd><p>Unique identifier of the element. Setting a new ID also updates the references of parent and child
 elements, and the key of the element in its container.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="picea.OntologyTerm.attributes">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">attributes</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Attributes</span></span><a class="headerlink" href="#picea.OntologyTerm.attributes" title="Link to this definition">¶</a></dt>
+<dd><p>Attributes of the element, with exact names</p>
 </dd></dl>
 
 <dl class="py property">
@@ -492,7 +505,9 @@ container</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#picea.OntologyTerm"><code class="docutils literal notranslate"><span class="pre">OntologyTerm</span></code></a><ul>
+<li><a class="reference internal" href="#picea.OntologyTerm.name"><code class="docutils literal notranslate"><span class="pre">OntologyTerm.name</span></code></a></li>
 <li><a class="reference internal" href="#picea.OntologyTerm.ID"><code class="docutils literal notranslate"><span class="pre">OntologyTerm.ID</span></code></a></li>
+<li><a class="reference internal" href="#picea.OntologyTerm.attributes"><code class="docutils literal notranslate"><span class="pre">OntologyTerm.attributes</span></code></a></li>
 <li><a class="reference internal" href="#picea.OntologyTerm.children"><code class="docutils literal notranslate"><span class="pre">OntologyTerm.children</span></code></a></li>
 <li><a class="reference internal" href="#picea.OntologyTerm.parents"><code class="docutils literal notranslate"><span class="pre">OntologyTerm.parents</span></code></a></li>
 </ul>

@@ -245,34 +245,40 @@
 <span></span><span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">defaultdict</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">itertools</span><span class="w"> </span><span class="kn">import</span> <span class="n">groupby</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">List</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.dag</span><span class="w"> </span><span class="kn">import</span> <span class="n">DAGElement</span><span class="p">,</span> <span class="n">DirectedAcyclicGraph</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.dag</span><span class="w"> </span><span class="kn">import</span> <span class="n">DAGElement</span><span class="p">,</span> <span class="n">DirectedAcyclicGraph</span><span class="p">,</span> <span class="n">attribute_shortcut</span>
 
 
 <div class="viewcode-block" id="OntologyTerm">
 <a class="viewcode-back" href="../../api/ontologies.html#picea.OntologyTerm">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">OntologyTerm</span><span class="p">(</span><span class="n">DAGElement</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Single term in an :class:`Ontology`. OBO tags are stored as attributes with list values. ``name`` and ``def``</span>
-<span class="sd">    are always present (``None`` when missing). Use ``term["def"]``, since ``def`` is a Python keyword.</span>
+<span class="w">    </span><span class="sd">"""Single term in an :class:`Ontology`. OBO tags are attributes with list values, accessed by their exact name:</span>
+<span class="sd">    ``term["def"]``, or ``term.attributes`` for all attributes. The ``id``, ``is_a`` and ``relationship`` attributes</span>
+<span class="sd">    are read-only.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        ID (str): Term ID, e.g. ``GO:0008150``</span>
-<span class="sd">        parents (List[str]): IDs of parent terms</span>
-<span class="sd">        container (Ontology): Ontology the term belongs to</span>
-<span class="sd">        **kwargs: OBO tags</span>
+<span class="sd">        parents (Optional[List[str]]): IDs of parent terms</span>
+<span class="sd">        container (Optional[Ontology]): Ontology the term belongs to</span>
+<span class="sd">        attributes (Optional[Mapping[str, Any]]): OBO tags</span>
 <span class="sd">    """</span>
 
-    <span class="n">_predefined_ontology_elements</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">"def"</span><span class="p">)</span>
+    <span class="n">_read_only_attributes</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"is_a"</span><span class="p">,</span> <span class="s2">"relationship"</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">,</span> <span class="n">parents</span><span class="p">,</span> <span class="n">container</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">ID</span><span class="o">=</span><span class="n">ID</span><span class="p">,</span> <span class="n">parents</span><span class="o">=</span><span class="n">parents</span><span class="p">,</span> <span class="n">container</span><span class="o">=</span><span class="n">container</span><span class="p">)</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">attribute_shortcut</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span>
 
-        <span class="k">for</span> <span class="n">attr</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_predefined_ontology_elements</span><span class="p">:</span>
-            <span class="bp">self</span><span class="p">[</span><span class="n">attr</span><span class="p">]</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">attr</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">parents</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">container</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="s2">"Ontology"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">attributes</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">ID</span><span class="o">=</span><span class="n">ID</span><span class="p">,</span> <span class="n">parents</span><span class="o">=</span><span class="n">parents</span><span class="p">,</span> <span class="n">container</span><span class="o">=</span><span class="n">container</span><span class="p">,</span> <span class="n">attributes</span><span class="o">=</span><span class="n">attributes</span><span class="p">)</span>
 
-        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="bp">self</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span></div>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_graph_attributes</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">ID</span><span class="p">])</span></div>
 
 
 
@@ -307,8 +313,8 @@
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OntologyTerm</span><span class="p">:</span>
         <span class="n">term</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_elements</span><span class="p">[</span><span class="n">ID</span><span class="p">]</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">term</span><span class="o">.</span><span class="n">_children</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">term</span><span class="o">.</span><span class="n">_parents</span> <span class="ow">and</span> <span class="n">term</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alt_id"</span><span class="p">):</span>
-            <span class="n">alt_id</span> <span class="o">=</span> <span class="n">term</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alt_id"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">term</span><span class="o">.</span><span class="n">_children</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">term</span><span class="o">.</span><span class="n">_parents</span> <span class="ow">and</span> <span class="n">term</span><span class="o">.</span><span class="n">_attributes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alt_id"</span><span class="p">):</span>
+            <span class="n">alt_id</span> <span class="o">=</span> <span class="n">term</span><span class="o">.</span><span class="n">_attributes</span><span class="p">[</span><span class="s2">"alt_id"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
             <span class="n">term</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_elements</span><span class="p">[</span><span class="n">alt_id</span><span class="p">]</span>
             <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Accessed GO term by alt ID </span><span class="si">{</span><span class="n">ID</span><span class="si">}</span><span class="s2">, "</span> <span class="sa">f</span><span class="s2">"returning main GO term with ID </span><span class="si">{</span><span class="n">alt_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">term</span>
@@ -363,14 +369,17 @@
                     <span class="n">parents</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">go_id</span><span class="p">)</span>
 
             <span class="n">alt_ids</span> <span class="o">=</span> <span class="p">{</span><span class="o">*</span><span class="n">attributes</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"alt_id"</span><span class="p">,</span> <span class="p">[]),</span> <span class="n">ID</span><span class="p">}</span>
+            <span class="n">relations</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">attributes</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"is_a"</span><span class="p">,</span> <span class="s2">"relationship"</span><span class="p">)</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">attributes</span><span class="p">}</span>
             <span class="k">for</span> <span class="n">alt_id</span> <span class="ow">in</span> <span class="n">alt_ids</span><span class="p">:</span>
-                <span class="n">ontology</span><span class="p">[</span><span class="n">alt_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">OntologyTerm</span><span class="p">(</span>
+                <span class="n">other_ids</span> <span class="o">=</span> <span class="p">[</span><span class="n">other_id</span> <span class="k">for</span> <span class="n">other_id</span> <span class="ow">in</span> <span class="n">alt_ids</span> <span class="k">if</span> <span class="n">other_id</span> <span class="o">!=</span> <span class="n">alt_id</span><span class="p">]</span>
+                <span class="n">term</span> <span class="o">=</span> <span class="n">OntologyTerm</span><span class="p">(</span>
                     <span class="n">ID</span><span class="o">=</span><span class="n">alt_id</span><span class="p">,</span>
-                    <span class="n">parents</span><span class="o">=</span><span class="n">parents</span><span class="p">,</span>
+                    <span class="n">parents</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">parents</span><span class="p">),</span>
                     <span class="n">container</span><span class="o">=</span><span class="n">ontology</span><span class="p">,</span>
-                    <span class="n">alt_id</span><span class="o">=</span><span class="p">[</span><span class="nb">id</span> <span class="k">for</span> <span class="nb">id</span> <span class="ow">in</span> <span class="n">alt_ids</span> <span class="k">if</span> <span class="nb">id</span> <span class="o">!=</span> <span class="n">alt_id</span><span class="p">],</span>
-                    <span class="o">**</span><span class="n">attributes</span><span class="p">,</span>
+                    <span class="n">attributes</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">attributes</span><span class="p">,</span> <span class="o">**</span><span class="p">({</span><span class="s2">"alt_id"</span><span class="p">:</span> <span class="n">other_ids</span><span class="p">}</span> <span class="k">if</span> <span class="n">other_ids</span> <span class="k">else</span> <span class="p">{})},</span>
                 <span class="p">)</span>
+                <span class="n">term</span><span class="o">.</span><span class="n">_attributes</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="n">name</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">values</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">relations</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span>
+                <span class="n">ontology</span><span class="p">[</span><span class="n">alt_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">term</span>
 
         <span class="k">for</span> <span class="n">ontology_term</span> <span class="ow">in</span> <span class="n">ontology</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">parent_id</span> <span class="ow">in</span> <span class="n">ontology_term</span><span class="o">.</span><span class="n">_parents</span><span class="p">:</span>

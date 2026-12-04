@@ -265,8 +265,9 @@
 </div>
 <section id="single-intervals">
 <h2>Single intervals<a class="headerlink" href="#single-intervals" title="Link to this heading">¶</a></h2>
-<p>One GFF3 line corresponds to one interval. The first eight columns become attributes, and so does every key in
-the ninth column. Attribute keys are lowercased (except <code class="docutils literal notranslate"><span class="pre">ID</span></code>) and attribute values are always lists.</p>
+<p>One GFF3 line corresponds to one interval. The first eight columns are Python attributes. The attributes in
+the ninth column are accessed by their exact name with <code class="docutils literal notranslate"><span class="pre">interval[&quot;Name&quot;]</span></code>, and their values are always lists.
+Attributes that are predefined by GFF3 also have a lowercase shortcut, such as <code class="docutils literal notranslate"><span class="pre">interval.name</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">interval</span> <span class="o">=</span> <span class="n">SequenceInterval</span><span class="o">.</span><span class="n">from_gff_line</span><span class="p">(</span><span class="s2">"ctg123</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">gene</span><span class="se">\t</span><span class="s2">1000</span><span class="se">\t</span><span class="s2">9000</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">+</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">ID=gene00001;Name=EDEN"</span><span class="p">)</span>
@@ -275,7 +276,7 @@ the ninth column. Attribute keys are lowercased (except <code class="docutils li
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;SequenceInterval type=gene ID=gene00001 loc=ctg123..1000..9000..+ at 0x74b9bce73a10&gt;
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;SequenceInterval type=gene ID=gene00001 loc=ctg123..1000..9000..+ at 0x789084397a10&gt;
 </pre></div>
 </div>
 </div>
@@ -294,12 +295,25 @@ the ninth column. Attribute keys are lowercased (except <code class="docutils li
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">interval</span><span class="p">[</span><span class="s2">"geneID"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"EDEN1"</span>
+<span class="n">interval</span><span class="o">.</span><span class="n">attributes</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>{'ID': ('gene00001',), 'Name': ['EDEN'], 'geneID': ['EDEN1']}
+</pre></div>
+</div>
+</div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">interval</span><span class="o">.</span><span class="n">to_gff_line</span><span class="p">()</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>'ctg123\t.\tgene\t1000\t9000\t.\t+\t.\tID=gene00001;Name=EDEN'
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>'ctg123\t.\tgene\t1000\t9000\t.\t+\t.\tID=gene00001;Name=EDEN;geneID=EDEN1'
 </pre></div>
 </div>
 </div>
@@ -408,14 +422,14 @@ three_prime_UTR   35045018  35045433  three_prime_UTR:MtrunA17Chr1g0184451.16
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[&lt;SequenceInterval type=exon ID=exon:MtrunA17Chr1g0184451.1 loc=MtrunA17Chr1..35039693..35039934..+ at 0x74b9bcc110f0&gt;,
- &lt;SequenceInterval type=exon ID=exon:MtrunA17Chr1g0184451.2 loc=MtrunA17Chr1..35040034..35040142..+ at 0x74b9bcc11350&gt;,
- &lt;SequenceInterval type=exon ID=exon:MtrunA17Chr1g0184451.3 loc=MtrunA17Chr1..35041155..35041277..+ at 0x74b9bcc116e0&gt;,
- &lt;SequenceInterval type=exon ID=exon:MtrunA17Chr1g0184451.4 loc=MtrunA17Chr1..35042183..35042280..+ at 0x74b9bcc11940&gt;,
- &lt;SequenceInterval type=exon ID=exon:MtrunA17Chr1g0184451.5 loc=MtrunA17Chr1..35042442..35042568..+ at 0x74b9bcc11ba0&gt;,
- &lt;SequenceInterval type=exon ID=exon:MtrunA17Chr1g0184451.6 loc=MtrunA17Chr1..35043200..35043285..+ at 0x74b9bcc11e00&gt;,
- &lt;SequenceInterval type=exon ID=exon:MtrunA17Chr1g0184451.7 loc=MtrunA17Chr1..35044019..35044144..+ at 0x74b9bcc12060&gt;,
- &lt;SequenceInterval type=exon ID=exon:MtrunA17Chr1g0184451.8 loc=MtrunA17Chr1..35044859..35045433..+ at 0x74b9bcc123f0&gt;]
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[&lt;SequenceInterval type=exon ID=exon:MtrunA17Chr1g0184451.1 loc=MtrunA17Chr1..35039693..35039934..+ at 0x789084138e90&gt;,
+ &lt;SequenceInterval type=exon ID=exon:MtrunA17Chr1g0184451.2 loc=MtrunA17Chr1..35040034..35040142..+ at 0x7890842d6360&gt;,
+ &lt;SequenceInterval type=exon ID=exon:MtrunA17Chr1g0184451.3 loc=MtrunA17Chr1..35041155..35041277..+ at 0x789084129d50&gt;,
+ &lt;SequenceInterval type=exon ID=exon:MtrunA17Chr1g0184451.4 loc=MtrunA17Chr1..35042183..35042280..+ at 0x78908426f890&gt;,
+ &lt;SequenceInterval type=exon ID=exon:MtrunA17Chr1g0184451.5 loc=MtrunA17Chr1..35042442..35042568..+ at 0x7890841543d0&gt;,
+ &lt;SequenceInterval type=exon ID=exon:MtrunA17Chr1g0184451.6 loc=MtrunA17Chr1..35043200..35043285..+ at 0x789084212c90&gt;,
+ &lt;SequenceInterval type=exon ID=exon:MtrunA17Chr1g0184451.7 loc=MtrunA17Chr1..35044019..35044144..+ at 0x789084212e10&gt;,
+ &lt;SequenceInterval type=exon ID=exon:MtrunA17Chr1g0184451.8 loc=MtrunA17Chr1..35044859..35045433..+ at 0x789084213050&gt;]
 </pre></div>
 </div>
 </div>
@@ -454,7 +468,7 @@ three_prime_UTR   35045018  35045433  three_prime_UTR:MtrunA17Chr1g0184451.16
   "strand": "+",
   "phase": ".",
   "attributes": {
-    "name": [
+    "Name": [
       "MtrunA17Chr1g0184451"
     ],
     "locus_tag": [
@@ -476,8 +490,8 @@ attributes instead. Reading GTF recreates the gene model.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>MtrunA17Chr1	EuGene	gene	35039693	35045433	.	+	.	name "MtrunA17Chr1g0184451"; locus_tag "MtrunA17_Chr1g0184451"; gene_id "gene:MtrunA17Chr1g0184451";
-MtrunA17Chr1	EuGene	transcript	35039693	35045433	.	+	.	name "MtrunA17Chr1g0184451"; ontology_term "GO:0005739"; locus_tag "MtrunA17_Chr1g0184451"; product "Putative flagellum site-determining protein YlxH/ Fe-S cluster assembling factor NBP35"; transcript_id "mRNA:MtrunA17Chr1g0184451"; gene_id "gene:MtrunA17Chr1g0184451";
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>MtrunA17Chr1	EuGene	gene	35039693	35045433	.	+	.	Name "MtrunA17Chr1g0184451"; locus_tag "MtrunA17_Chr1g0184451"; gene_id "gene:MtrunA17Chr1g0184451";
+MtrunA17Chr1	EuGene	transcript	35039693	35045433	.	+	.	Name "MtrunA17Chr1g0184451"; locus_tag "MtrunA17_Chr1g0184451"; product "Putative flagellum site-determining protein YlxH/ Fe-S cluster assembling factor NBP35"; Ontology_term "GO:0005739"; transcript_id "mRNA:MtrunA17Chr1g0184451"; gene_id "gene:MtrunA17Chr1g0184451";
 MtrunA17Chr1	EuGene	five_prime_UTR	35039693	35039922	.	+	.	est_cons "100.0"; est_incons "0.0"; transcript_id "mRNA:MtrunA17Chr1g0184451"; gene_id "gene:MtrunA17Chr1g0184451";
 </pre></div>
 </div>
