@@ -260,7 +260,7 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#picea.Ontology" title="picea.Ontology"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Ontology</span></code></a>()</p></td>
 <td><p>Ontology such as the Gene Ontology or the Sequence Ontology: a directed acyclic graph of <a class="reference internal" href="#picea.OntologyTerm" title="picea.OntologyTerm"><code class="xref py py-class docutils literal notranslate"><span class="pre">OntologyTerm</span></code></a> objects stored by ID, linked by <code class="docutils literal notranslate"><span class="pre">is_a</span></code> and <code class="docutils literal notranslate"><span class="pre">part_of</span></code> relationships.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#picea.OntologyTerm" title="picea.OntologyTerm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OntologyTerm</span></code></a>(ID[, parents, container, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#picea.OntologyTerm" title="picea.OntologyTerm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OntologyTerm</span></code></a>(ID[, parents, attributes])</p></td>
 <td><p>Single term in an <a class="reference internal" href="#picea.Ontology" title="picea.Ontology"><code class="xref py py-class docutils literal notranslate"><span class="pre">Ontology</span></code></a>.</p></td>
 </tr>
 </tbody>
@@ -316,10 +316,32 @@ alternative ID (<code class="docutils literal notranslate"><span class="pre">alt
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.Ontology.add">
 <span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">element</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.Ontology.add" title="Link to this definition">¶</a></dt>
-<dd><p>Add an element, stored by its ID</p>
+<dd><p>Add an element, and link it to the elements it names as parents, and to the elements that name it as their
+parent</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>element</strong> (<em>DAGElement</em>) – Element to add</p>
+<dd class="field-odd"><p><strong>element</strong> (<em>DAGElement</em>) – New element, that does not belong to a graph</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – If the element is of the wrong type, or this is a selection</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the element belongs to a graph, if its name is taken, or if a link would close a cycle</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If a parent does not exist</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="picea.Ontology.copy">
+<span class="sig-name descname"><span class="pre">copy</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#picea.Ontology.copy" title="Link to this definition">¶</a></dt>
+<dd><p>Copy of the graph and all its elements. Selections can not be copied.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>New graph</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>DirectedAcyclicGraph</p>
 </dd>
 </dl>
 </dd></dl>
@@ -333,16 +355,16 @@ alternative ID (<code class="docutils literal notranslate"><span class="pre">alt
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.Ontology.filter">
 <span class="sig-name descname"><span class="pre">filter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filter_func</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.Ontology.filter" title="Link to this definition">¶</a></dt>
-<dd><p>Filter elements in the current collection based on the output of filter_func</p>
+<dd><p>Select the elements for which <code class="docutils literal notranslate"><span class="pre">filter_func</span></code> returns <code class="docutils literal notranslate"><span class="pre">True</span></code></p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>filter_func</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><em>Callable</em></a><em>[</em><em>[</em><em>DAGElement</em><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>]</em>) – Callable[[DagElement], bool] receives as input an element                 of the current collection and returns a boolean indicating whether the                 element should be kept (i.e. an element with a ‘True’ return value will                be kept)</p>
+<dd class="field-odd"><p><strong>filter_func</strong> (<em>Callable</em><em>[</em><em>[</em><em>DAGElement</em><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>]</em>) – Called with every element</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>DirectedAcyclicGraph subclass with unwanted elements removed</p>
+<dd class="field-even"><p>Selection</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><em>DirectedAcyclicGraph</em></p>
+<dd class="field-odd"><p>DirectedAcyclicGraph</p>
 </dd>
 </dl>
 </dd></dl>
@@ -350,36 +372,62 @@ alternative ID (<code class="docutils literal notranslate"><span class="pre">alt
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.Ontology.groupby">
 <span class="sig-name descname"><span class="pre">groupby</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group_func</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.Ontology.groupby" title="Link to this definition">¶</a></dt>
-<dd><p>Group elements in the current collection by calling ‘group_func’ and using         the results as a dictionary key</p>
+<dd><p>Group elements by the result of <code class="docutils literal notranslate"><span class="pre">group_func</span></code></p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>group_func</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><em>Callable</em></a><em>[</em><em>[</em><em>DAGElement</em><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Hashable" title="(in Python v3.15)"><em>Hashable</em></a><em>]</em>) – Callable[[DagElement], Hashable] receives as input an element                 of the current collection and should return something that can be used                 as a dictionary key (i.e. it should be hashable)</p>
+<dd class="field-odd"><p><strong>group_func</strong> (<em>Callable</em><em>[</em><em>[</em><em>DAGElement</em><em>]</em><em>, </em><em>Hashable</em><em>]</em>) – Called with every element, returns its group</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Dictionary with keys for groups and values individual DirectedAcyclicGraph                 subclasses</p>
+<dd class="field-even"><p>A selection for every group</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.DefaultDict" title="(in Python v3.15)"><em>DefaultDict</em></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Hashable" title="(in Python v3.15)"><em>Hashable</em></a>, <em>DirectedAcyclicGraph</em>]</p>
+<dd class="field-odd"><p>Dict[Hashable, DirectedAcyclicGraph]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.Ontology.pop">
-<span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.Ontology.pop" title="Link to this definition">¶</a></dt>
-<dd><p>Remove an element and return it</p>
+<span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">item</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.Ontology.pop" title="Link to this definition">¶</a></dt>
+<dd><p>Remove an element and return it. Its children lose their link to it, and the name of the element from
+their parents, unless another element has that name.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>ID</strong> (<em>Hashable</em>) – ID of the element to remove</p>
+<dd class="field-odd"><p><strong>item</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>DAGElement</em><em>]</em>) – Element, or its name</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The removed element</p>
+<dd class="field-even"><p>The removed element, which keeps the names of its parents</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>DAGElement</p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If there is no element with this ID</p>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If the element is not in the graph</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If several elements have the name, or if a child would lose its only parent</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – If this is a selection</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="picea.Ontology.rename">
+<span class="sig-name descname"><span class="pre">rename</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">old</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">new</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.Ontology.rename" title="Link to this definition">¶</a></dt>
+<dd><p>Rename an element, or all elements with a name, and update the elements that name it as parent</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>old</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Current name</p></li>
+<li><p><strong>new</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – New name, which must not be taken</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If no element has the name <code class="docutils literal notranslate"><span class="pre">old</span></code></p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If <code class="docutils literal notranslate"><span class="pre">new</span></code> is taken or empty</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – If <code class="docutils literal notranslate"><span class="pre">new</span></code> is not a string</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
@@ -388,7 +436,7 @@ alternative ID (<code class="docutils literal notranslate"><span class="pre">alt
 
 <dl class="py class">
 <dt class="sig sig-object py" id="picea.OntologyTerm">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">OntologyTerm</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">container</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">attributes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/ontology.html#OntologyTerm"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.OntologyTerm" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">OntologyTerm</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">attributes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/ontology.html#OntologyTerm"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.OntologyTerm" title="Link to this definition">¶</a></dt>
 <dd><p>Single term in an <a class="reference internal" href="#picea.Ontology" title="picea.Ontology"><code class="xref py py-class docutils literal notranslate"><span class="pre">Ontology</span></code></a>. OBO tags are attributes with list values, accessed by their exact name:
 <code class="docutils literal notranslate"><span class="pre">term[&quot;def&quot;]</span></code>, or <code class="docutils literal notranslate"><span class="pre">term.attributes</span></code> for all attributes. The <code class="docutils literal notranslate"><span class="pre">id</span></code>, <code class="docutils literal notranslate"><span class="pre">is_a</span></code> and <code class="docutils literal notranslate"><span class="pre">relationship</span></code> attributes
 are read-only.</p>
@@ -397,7 +445,6 @@ are read-only.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Term ID, e.g. <code class="docutils literal notranslate"><span class="pre">GO:0008150</span></code></p></li>
 <li><p><strong>parents</strong> (<em>Optional</em><em>[</em><em>List</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>]</em>) – IDs of parent terms</p></li>
-<li><p><strong>container</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.Ontology" title="picea.Ontology"><em>Ontology</em></a><em>]</em>) – Ontology the term belongs to</p></li>
 <li><p><strong>attributes</strong> (<em>Optional</em><em>[</em><em>Mapping</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>Any</em><em>]</em><em>]</em>) – OBO tags</p></li>
 </ul>
 </dd>
@@ -410,9 +457,8 @@ are read-only.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.OntologyTerm.ID">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ID</span></span><a class="headerlink" href="#picea.OntologyTerm.ID" title="Link to this definition">¶</a></dt>
-<dd><p>Unique identifier of the element. Setting a new ID also updates the references of parent and child
-elements, and the key of the element in its container.</p>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ID</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#picea.OntologyTerm.ID" title="Link to this definition">¶</a></dt>
+<dd><p>Unique identifier of the term. Use <a class="reference internal" href="#picea.Ontology.rename" title="picea.Ontology.rename"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Ontology.rename()</span></code></a> to change it.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -424,15 +470,13 @@ elements, and the key of the element in its container.</p>
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.OntologyTerm.children">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">children</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DirectedAcyclicGraph</span></span><a class="headerlink" href="#picea.OntologyTerm.children" title="Link to this definition">¶</a></dt>
-<dd><p>All descendants of this element (children, their children, etc.), as a new graph of the same type as the
-container</p>
+<dd><p>All descendants of this element (children, their children, etc.), as a selection of the graph</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.OntologyTerm.parents">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">parents</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DirectedAcyclicGraph</span></span><a class="headerlink" href="#picea.OntologyTerm.parents" title="Link to this definition">¶</a></dt>
-<dd><p>All ancestors of this element (parents, their parents, etc.), as a new graph of the same type as the
-container</p>
+<dd><p>All ancestors of this element (parents, their parents, etc.), as a selection of the graph</p>
 </dd></dl>
 
 </dd></dl>
@@ -498,10 +542,12 @@ container</p>
 <li><a class="reference internal" href="#picea.Ontology"><code class="docutils literal notranslate"><span class="pre">Ontology</span></code></a><ul>
 <li><a class="reference internal" href="#picea.Ontology.from_obo"><code class="docutils literal notranslate"><span class="pre">Ontology.from_obo()</span></code></a></li>
 <li><a class="reference internal" href="#picea.Ontology.add"><code class="docutils literal notranslate"><span class="pre">Ontology.add()</span></code></a></li>
+<li><a class="reference internal" href="#picea.Ontology.copy"><code class="docutils literal notranslate"><span class="pre">Ontology.copy()</span></code></a></li>
 <li><a class="reference internal" href="#picea.Ontology.elements"><code class="docutils literal notranslate"><span class="pre">Ontology.elements</span></code></a></li>
 <li><a class="reference internal" href="#picea.Ontology.filter"><code class="docutils literal notranslate"><span class="pre">Ontology.filter()</span></code></a></li>
 <li><a class="reference internal" href="#picea.Ontology.groupby"><code class="docutils literal notranslate"><span class="pre">Ontology.groupby()</span></code></a></li>
 <li><a class="reference internal" href="#picea.Ontology.pop"><code class="docutils literal notranslate"><span class="pre">Ontology.pop()</span></code></a></li>
+<li><a class="reference internal" href="#picea.Ontology.rename"><code class="docutils literal notranslate"><span class="pre">Ontology.rename()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#picea.OntologyTerm"><code class="docutils literal notranslate"><span class="pre">OntologyTerm</span></code></a><ul>

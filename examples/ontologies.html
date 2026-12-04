@@ -326,7 +326,8 @@ acyclic graph of <a class="reference internal" href="../api/ontologies.html#pice
 </div>
 </div>
 </div>
-<p>Both return a new <a class="reference internal" href="../api/ontologies.html#picea.Ontology" title="picea.Ontology"><code class="xref py py-class docutils literal notranslate"><span class="pre">Ontology</span></code></a>, so they can be filtered and grouped.</p>
+<p>Both return a selection: an <a class="reference internal" href="../api/ontologies.html#picea.Ontology" title="picea.Ontology"><code class="xref py py-class docutils literal notranslate"><span class="pre">Ontology</span></code></a> with some of the terms of <code class="docutils literal notranslate"><span class="pre">so</span></code>, which can be filtered and
+grouped. Terms are renamed through the ontology, with <code class="docutils literal notranslate"><span class="pre">so.rename(old,</span> <span class="pre">new)</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">coding_rnas</span> <span class="o">=</span> <span class="n">mrna</span><span class="o">.</span><span class="n">children</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="k">lambda</span> <span class="n">term</span><span class="p">:</span> <span class="s2">"coding"</span> <span class="ow">in</span> <span class="n">term</span><span class="o">.</span><span class="n">name</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>

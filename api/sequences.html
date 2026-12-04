@@ -984,6 +984,12 @@ Sequences shorter than the alignment are padded with gaps (<code class="docutils
 <dd><p>Number of alignment columns</p>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.shape">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">shape</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><span class="pre">Tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.MultipleSequenceAlignment.shape" title="Link to this definition">¶</a></dt>
+<dd><p>Number of sequences and number of alignment columns</p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.add">
 <span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">seq</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.MultipleSequenceAlignment.add" title="Link to this definition">¶</a></dt>
@@ -1185,12 +1191,6 @@ returns a new header and sequence string</p>
 <dd class="field-even"><p>List[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>]</p>
 </dd>
 </dl>
-</dd></dl>
-
-<dl class="py property">
-<dt class="sig sig-object py" id="picea.MultipleSequenceAlignment.shape">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">shape</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" title="(in Python v3.15)"><span class="pre">Tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.MultipleSequenceAlignment.shape" title="Link to this definition">¶</a></dt>
-<dd><p>Number of sequences and number of alignment columns</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1682,6 +1682,7 @@ returns a new header and sequence string</p>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.headers"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.headers</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.n_seqs"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.n_seqs</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.n_chars"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.n_chars</span></code></a></li>
+<li><a class="reference internal" href="#picea.MultipleSequenceAlignment.shape"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.shape</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.add"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.add()</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.align"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.align()</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.alphabet"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.alphabet</span></code></a></li>
@@ -1693,7 +1694,6 @@ returns a new header and sequence string</p>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.pop"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.pop()</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.rename_inplace"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.rename_inplace()</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.sequences"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.sequences</span></code></a></li>
-<li><a class="reference internal" href="#picea.MultipleSequenceAlignment.shape"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.shape</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.to_fasta"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.to_fasta()</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.to_json"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.to_json()</span></code></a></li>
 <li><a class="reference internal" href="#picea.MultipleSequenceAlignment.to_nexus"><code class="docutils literal notranslate"><span class="pre">MultipleSequenceAlignment.to_nexus()</span></code></a></li>

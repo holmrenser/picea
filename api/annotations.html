@@ -258,9 +258,9 @@
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#picea.SequenceAnnotation" title="picea.SequenceAnnotation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SequenceAnnotation</span></code></a>([sequence])</p></td>
-<td><p>Sequence annotation: a collection of <a class="reference internal" href="#picea.SequenceInterval" title="picea.SequenceInterval"><code class="xref py py-class docutils literal notranslate"><span class="pre">SequenceInterval</span></code></a> objects (genes, mRNAs, exons, ...) stored by ID, and linked into a directed acyclic graph by their <code class="docutils literal notranslate"><span class="pre">Parent</span></code> attributes.</p></td>
+<td><p>Sequence annotation: a collection of <a class="reference internal" href="#picea.SequenceInterval" title="picea.SequenceInterval"><code class="xref py py-class docutils literal notranslate"><span class="pre">SequenceInterval</span></code></a> objects (genes, mRNAs, exons, ...), one per GFF3 line, linked into a directed acyclic graph by their <code class="docutils literal notranslate"><span class="pre">Parent</span></code> attributes.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#picea.SequenceInterval" title="picea.SequenceInterval"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SequenceInterval</span></code></a>([ID, seqid, source, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#picea.SequenceInterval" title="picea.SequenceInterval"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SequenceInterval</span></code></a>([feature_id, seqid, ...])</p></td>
 <td><p>Single annotated interval on a sequence, such as a gene, mRNA, exon or CDS.</p></td>
 </tr>
 </tbody>
@@ -269,21 +269,33 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="picea.SequenceAnnotation">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">SequenceAnnotation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sequence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceAnnotation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceAnnotation" title="Link to this definition">¶</a></dt>
-<dd><p>Sequence annotation: a collection of <a class="reference internal" href="#picea.SequenceInterval" title="picea.SequenceInterval"><code class="xref py py-class docutils literal notranslate"><span class="pre">SequenceInterval</span></code></a> objects (genes, mRNAs, exons, …) stored by
-ID, and linked into a directed acyclic graph by their <code class="docutils literal notranslate"><span class="pre">Parent</span></code> attributes.</p>
-<p>Intervals with duplicate IDs are renamed (<code class="docutils literal notranslate"><span class="pre">ID_1</span></code>, <code class="docutils literal notranslate"><span class="pre">ID_2</span></code>, …) with a warning.</p>
+<dd><p>Sequence annotation: a collection of <a class="reference internal" href="#picea.SequenceInterval" title="picea.SequenceInterval"><code class="xref py py-class docutils literal notranslate"><span class="pre">SequenceInterval</span></code></a> objects (genes, mRNAs, exons, …), one per GFF3
+line, linked into a directed acyclic graph by their <code class="docutils literal notranslate"><span class="pre">Parent</span></code> attributes.</p>
+<p>The GFF3 <code class="docutils literal notranslate"><span class="pre">ID</span></code> of a line is its <a class="reference internal" href="#picea.SequenceInterval.feature_id" title="picea.SequenceInterval.feature_id"><code class="xref py py-attr docutils literal notranslate"><span class="pre">feature_id</span></code></a>. Lines with the same <code class="docutils literal notranslate"><span class="pre">feature_id</span></code> and type
+are one feature (such as a CDS split over several lines), and a child is linked to every line of its parent.
+Lines without an <code class="docutils literal notranslate"><span class="pre">ID</span></code> are unnamed: they can’t be parents, and are reached by object, not by name.</p>
+<p><code class="docutils literal notranslate"><span class="pre">annotation[&quot;x&quot;]</span></code> returns the one interval named <code class="docutils literal notranslate"><span class="pre">x</span></code>, and raises if several lines have that name: use
+<a class="reference internal" href="#picea.SequenceAnnotation.select" title="picea.SequenceAnnotation.select"><code class="xref py py-meth docutils literal notranslate"><span class="pre">select()</span></code></a> to get all of them. Selections (from <a class="reference internal" href="#picea.SequenceAnnotation.select" title="picea.SequenceAnnotation.select"><code class="xref py py-meth docutils literal notranslate"><span class="pre">select()</span></code></a>, <a class="reference internal" href="#picea.SequenceAnnotation.filter" title="picea.SequenceAnnotation.filter"><code class="xref py py-meth docutils literal notranslate"><span class="pre">filter()</span></code></a>, <a class="reference internal" href="#picea.SequenceAnnotation.groupby" title="picea.SequenceAnnotation.groupby"><code class="xref py py-meth docutils literal notranslate"><span class="pre">groupby()</span></code></a> and the
+<code class="docutils literal notranslate"><span class="pre">children</span></code> and <code class="docutils literal notranslate"><span class="pre">parents</span></code> of intervals) hold the same interval objects as the annotation they come from.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">gff</span> <span class="o">=</span> <span class="p">(</span>
 <span class="gp">... </span>    <span class="s2">"ctg1</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">gene</span><span class="se">\t</span><span class="s2">1</span><span class="se">\t</span><span class="s2">90</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">+</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">ID=gene1</span><span class="se">\n</span><span class="s2">"</span>
 <span class="gp">... </span>    <span class="s2">"ctg1</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">mRNA</span><span class="se">\t</span><span class="s2">1</span><span class="se">\t</span><span class="s2">90</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">+</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">ID=mRNA1;Parent=gene1</span><span class="se">\n</span><span class="s2">"</span>
+<span class="gp">... </span>    <span class="s2">"ctg1</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">CDS</span><span class="se">\t</span><span class="s2">1</span><span class="se">\t</span><span class="s2">30</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">+</span><span class="se">\t</span><span class="s2">0</span><span class="se">\t</span><span class="s2">ID=cds1;Parent=mRNA1</span><span class="se">\n</span><span class="s2">"</span>
+<span class="gp">... </span>    <span class="s2">"ctg1</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">CDS</span><span class="se">\t</span><span class="s2">61</span><span class="se">\t</span><span class="s2">90</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">+</span><span class="se">\t</span><span class="s2">0</span><span class="se">\t</span><span class="s2">ID=cds1;Parent=mRNA1</span><span class="se">\n</span><span class="s2">"</span>
 <span class="gp">... </span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">annotation</span> <span class="o">=</span> <span class="n">SequenceAnnotation</span><span class="o">.</span><span class="n">from_gff</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="n">gff</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">annotation</span><span class="p">)</span>
-<span class="go">2</span>
+<span class="go">4</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">annotation</span><span class="p">[</span><span class="s2">"mRNA1"</span><span class="p">]</span><span class="o">.</span><span class="n">parent</span>
 <span class="go">['gene1']</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">interval</span><span class="o">.</span><span class="n">ID</span> <span class="k">for</span> <span class="n">interval</span> <span class="ow">in</span> <span class="n">annotation</span><span class="p">[</span><span class="s2">"gene1"</span><span class="p">]</span><span class="o">.</span><span class="n">children</span><span class="p">]</span>
-<span class="go">['mRNA1']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">interval</span><span class="o">.</span><span class="n">feature_id</span> <span class="k">for</span> <span class="n">interval</span> <span class="ow">in</span> <span class="n">annotation</span><span class="p">[</span><span class="s2">"gene1"</span><span class="p">]</span><span class="o">.</span><span class="n">children</span><span class="p">]</span>
+<span class="go">['mRNA1', 'cds1', 'cds1']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">interval</span><span class="o">.</span><span class="n">start</span> <span class="k">for</span> <span class="n">interval</span> <span class="ow">in</span> <span class="n">annotation</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">feature_id</span><span class="o">=</span><span class="s2">"cds1"</span><span class="p">)]</span>
+<span class="go">[1, 61]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">annotation</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="s2">"cds1"</span><span class="p">,</span> <span class="s2">"protein1"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">annotation</span><span class="p">[</span><span class="s2">"mRNA1"</span><span class="p">]</span><span class="o">.</span><span class="n">children</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">feature_id</span><span class="o">=</span><span class="s2">"protein1"</span><span class="p">)</span><span class="o">.</span><span class="n">elements</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">end</span>
+<span class="go">30</span>
 </pre></div>
 </div>
 <dl class="field-list simple">
@@ -293,13 +305,64 @@ ID, and linked into a directed acyclic graph by their <code class="docutils lite
 </dl>
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.SequenceAnnotation.intervals">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">intervals</span></span><a class="headerlink" href="#picea.SequenceAnnotation.intervals" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">intervals</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#picea.SequenceInterval" title="picea.sequence.SequenceInterval"><span class="pre">SequenceInterval</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.SequenceAnnotation.intervals" title="Link to this definition">¶</a></dt>
 <dd><p>List of all intervals</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="picea.SequenceAnnotation.select">
+<span class="sig-name descname"><span class="pre">select</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">criteria</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceAnnotation.select"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceAnnotation.select" title="Link to this definition">¶</a></dt>
+<dd><p>Select the intervals that match all criteria. Every criterion is a value that must be equal.</p>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">gff</span> <span class="o">=</span> <span class="s2">"ctg1</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">gene</span><span class="se">\t</span><span class="s2">1</span><span class="se">\t</span><span class="s2">90</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">+</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">ID=gene1</span><span class="se">\n</span><span class="s2">ctg1</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">exon</span><span class="se">\t</span><span class="s2">1</span><span class="se">\t</span><span class="s2">30</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">+</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">Parent=gene1</span><span class="se">\n</span><span class="s2">"</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">annotation</span> <span class="o">=</span> <span class="n">SequenceAnnotation</span><span class="o">.</span><span class="n">from_gff</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="n">gff</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">interval</span><span class="o">.</span><span class="n">interval_type</span> <span class="k">for</span> <span class="n">interval</span> <span class="ow">in</span> <span class="n">annotation</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">strand</span><span class="o">=</span><span class="s2">"+"</span><span class="p">)]</span>
+<span class="go">['gene', 'exon']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">annotation</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">feature_id</span><span class="o">=</span><span class="kc">None</span><span class="p">))</span>
+<span class="go">1</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>**criteria</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><em>Any</em></a>) – Any of <code class="docutils literal notranslate"><span class="pre">feature_id</span></code>, <code class="docutils literal notranslate"><span class="pre">seqid</span></code>, <code class="docutils literal notranslate"><span class="pre">start</span></code>, <code class="docutils literal notranslate"><span class="pre">end</span></code>, <code class="docutils literal notranslate"><span class="pre">strand</span></code> and <code class="docutils literal notranslate"><span class="pre">interval_type</span></code></p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Selection, empty if no interval matches</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#picea.SequenceAnnotation" title="picea.SequenceAnnotation">SequenceAnnotation</a></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – For other keywords</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="picea.SequenceAnnotation.set_feature_id">
+<span class="sig-name descname"><span class="pre">set_feature_id</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">interval</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">feature_id</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceAnnotation.set_feature_id"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceAnnotation.set_feature_id" title="Link to this definition">¶</a></dt>
+<dd><p>Set the <code class="docutils literal notranslate"><span class="pre">feature_id</span></code> (the GFF3 <code class="docutils literal notranslate"><span class="pre">ID</span></code>) of a single line, and update the <code class="docutils literal notranslate"><span class="pre">Parent</span></code> attributes of its
+children. Use <a class="reference internal" href="#picea.SequenceAnnotation.rename" title="picea.SequenceAnnotation.rename"><code class="xref py py-meth docutils literal notranslate"><span class="pre">rename()</span></code></a> to rename a feature that spans several lines.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>interval</strong> (<a class="reference internal" href="#picea.SequenceInterval" title="picea.SequenceInterval"><em>SequenceInterval</em></a>) – Interval in this annotation</p></li>
+<li><p><strong>feature_id</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – New name, <code class="docutils literal notranslate"><span class="pre">None</span></code> to remove it</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If the interval is not in this annotation</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the name is taken, if the interval is one line of a feature with several lines, or if it
+    has children and <code class="docutils literal notranslate"><span class="pre">feature_id</span></code> is <code class="docutils literal notranslate"><span class="pre">None</span></code></p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="picea.SequenceAnnotation.from_gtf">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_gtf</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sequence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">link_parents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceAnnotation.from_gtf"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceAnnotation.from_gtf" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_gtf</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sequence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceAnnotation.from_gtf"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceAnnotation.from_gtf" title="Link to this definition">¶</a></dt>
 <dd><p>Read a GTF formatted file or string. Exactly one of <code class="docutils literal notranslate"><span class="pre">filename</span></code> or <code class="docutils literal notranslate"><span class="pre">string</span></code> must be given.</p>
 <p>GTF lines are linked by their <code class="docutils literal notranslate"><span class="pre">gene_id</span></code> and <code class="docutils literal notranslate"><span class="pre">transcript_id</span></code> attributes, and <code class="docutils literal notranslate"><span class="pre">transcript</span></code> lines become
 <code class="docutils literal notranslate"><span class="pre">mRNA</span></code> intervals. Genes and transcripts that have no line of their own are created, spanning all their
@@ -314,7 +377,7 @@ Lines without a <code class="docutils literal notranslate"><span class="pre">gen
 <span class="gp">&gt;&gt;&gt; </span><span class="n">gene</span> <span class="o">=</span> <span class="n">annotation</span><span class="p">[</span><span class="s2">"g1"</span><span class="p">]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">gene</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">gene</span><span class="o">.</span><span class="n">end</span>
 <span class="go">(100, 400)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">interval</span><span class="o">.</span><span class="n">ID</span> <span class="k">for</span> <span class="n">interval</span> <span class="ow">in</span> <span class="n">gene</span><span class="o">.</span><span class="n">children</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">interval</span><span class="o">.</span><span class="n">feature_id</span> <span class="k">for</span> <span class="n">interval</span> <span class="ow">in</span> <span class="n">gene</span><span class="o">.</span><span class="n">children</span><span class="p">]</span>
 <span class="go">['t1', 't1.exon_0', 't1.exon_1']</span>
 </pre></div>
 </div>
@@ -324,8 +387,6 @@ Lines without a <code class="docutils literal notranslate"><span class="pre">gen
 <li><p><strong>filename</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – GTF filename</p></li>
 <li><p><strong>string</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – GTF formatted string</p></li>
 <li><p><strong>sequence</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="sequences.html#picea.Sequence" title="picea.Sequence"><em>Sequence</em></a><em>]</em>) – Annotated sequence</p></li>
-<li><p><strong>link_parents</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>]</em>) – Link parent intervals to their children, so that
-<a class="reference internal" href="#picea.SequenceInterval.children" title="picea.SequenceInterval.children"><code class="xref py py-attr docutils literal notranslate"><span class="pre">children</span></code></a> works</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -353,17 +414,17 @@ Lines without a <code class="docutils literal notranslate"><span class="pre">gen
 
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.SequenceAnnotation.from_gff">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_gff</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sequence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">link_parents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceAnnotation.from_gff"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceAnnotation.from_gff" title="Link to this definition">¶</a></dt>
-<dd><p>Read a GFF3 formatted file or string. Exactly one of <code class="docutils literal notranslate"><span class="pre">filename</span></code> or <code class="docutils literal notranslate"><span class="pre">string</span></code> must be given. Comment lines
-are skipped, and reading stops at a <code class="docutils literal notranslate"><span class="pre">##FASTA</span></code> line.</p>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_gff</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">string</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sequence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceAnnotation.from_gff"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceAnnotation.from_gff" title="Link to this definition">¶</a></dt>
+<dd><p>Read a GFF3 formatted file or string. Exactly one of <code class="docutils literal notranslate"><span class="pre">filename</span></code> or <code class="docutils literal notranslate"><span class="pre">string</span></code> must be given.</p>
+<p>Comments and directives before the first line with an interval are kept, and written by <a class="reference internal" href="#picea.SequenceAnnotation.to_gff" title="picea.SequenceAnnotation.to_gff"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_gff()</span></code></a>.
+Reading stops at a <code class="docutils literal notranslate"><span class="pre">##FASTA</span></code> line. Problems in the file are warned about, see <code class="docutils literal notranslate"><span class="pre">specs/0.1.0.md</span></code>: lines are
+kept as they are whenever possible, so that they can be written unchanged.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>filename</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – GFF3 filename</p></li>
 <li><p><strong>string</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – GFF3 formatted string</p></li>
 <li><p><strong>sequence</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="sequences.html#picea.Sequence" title="picea.Sequence"><em>Sequence</em></a><em>]</em>) – Annotated sequence</p></li>
-<li><p><strong>link_parents</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – Link parent intervals to their children, so that
-<a class="reference internal" href="#picea.SequenceInterval.children" title="picea.SequenceInterval.children"><code class="xref py py-attr docutils literal notranslate"><span class="pre">children</span></code></a> works</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -372,13 +433,63 @@ are skipped, and reading stops at a <code class="docutils literal notranslate"><
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference internal" href="#picea.SequenceAnnotation" title="picea.SequenceAnnotation">SequenceAnnotation</a></p>
 </dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If a line does not have 9 columns, or a start or end that is not an integer</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="picea.SequenceAnnotation.add">
+<span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">element</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceAnnotation.add"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceAnnotation.add" title="Link to this definition">¶</a></dt>
+<dd><p>Add an element, and link it to the elements it names as parents, and to the elements that name it as their
+parent</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>element</strong> (<em>DAGElement</em>) – New element, that does not belong to a graph</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – If the element is of the wrong type, or this is a selection</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the element belongs to a graph, if its name is taken, or if a link would close a cycle</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If a parent does not exist</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="picea.SequenceAnnotation.pop">
+<span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">item</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceAnnotation.pop"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceAnnotation.pop" title="Link to this definition">¶</a></dt>
+<dd><p>Remove an element and return it. Its children lose their link to it, and the name of the element from
+their parents, unless another element has that name.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>item</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>DAGElement</em><em>]</em>) – Element, or its name</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The removed element, which keeps the names of its parents</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>DAGElement</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If the element is not in the graph</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If several elements have the name, or if a child would lose its only parent</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – If this is a selection</p></li>
+</ul>
+</dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.SequenceAnnotation.to_gff">
 <span class="sig-name descname"><span class="pre">to_gff</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceAnnotation.to_gff"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceAnnotation.to_gff" title="Link to this definition">¶</a></dt>
-<dd><p>GFF3 formatted string with all intervals (without header lines)</p>
+<dd><p>GFF3 formatted string with the comments and directives that were read, and all intervals. A selection is
+written with the header and the comments before its lines.</p>
+<p>A <code class="docutils literal notranslate"><span class="pre">###</span></code> directive promises that no later line refers to an earlier one. It is left out where an edit broke
+that promise.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>GFF3 formatted string</p>
@@ -431,12 +542,15 @@ dictionary can have a <code class="docutils literal notranslate"><span class="pr
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="picea.SequenceAnnotation.add">
-<span class="sig-name descname"><span class="pre">add</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">element</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.SequenceAnnotation.add" title="Link to this definition">¶</a></dt>
-<dd><p>Add an element, stored by its ID</p>
+<dt class="sig sig-object py" id="picea.SequenceAnnotation.copy">
+<span class="sig-name descname"><span class="pre">copy</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#picea.SequenceAnnotation.copy" title="Link to this definition">¶</a></dt>
+<dd><p>Copy of the graph and all its elements. Selections can not be copied.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>element</strong> (<em>DAGElement</em>) – Element to add</p>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>New graph</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>DirectedAcyclicGraph</p>
 </dd>
 </dl>
 </dd></dl>
@@ -450,16 +564,16 @@ dictionary can have a <code class="docutils literal notranslate"><span class="pr
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.SequenceAnnotation.filter">
 <span class="sig-name descname"><span class="pre">filter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filter_func</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.SequenceAnnotation.filter" title="Link to this definition">¶</a></dt>
-<dd><p>Filter elements in the current collection based on the output of filter_func</p>
+<dd><p>Select the elements for which <code class="docutils literal notranslate"><span class="pre">filter_func</span></code> returns <code class="docutils literal notranslate"><span class="pre">True</span></code></p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>filter_func</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><em>Callable</em></a><em>[</em><em>[</em><em>DAGElement</em><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>]</em>) – Callable[[DagElement], bool] receives as input an element                 of the current collection and returns a boolean indicating whether the                 element should be kept (i.e. an element with a ‘True’ return value will                be kept)</p>
+<dd class="field-odd"><p><strong>filter_func</strong> (<em>Callable</em><em>[</em><em>[</em><em>DAGElement</em><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>]</em>) – Called with every element</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>DirectedAcyclicGraph subclass with unwanted elements removed</p>
+<dd class="field-even"><p>Selection</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><em>DirectedAcyclicGraph</em></p>
+<dd class="field-odd"><p>DirectedAcyclicGraph</p>
 </dd>
 </dl>
 </dd></dl>
@@ -467,36 +581,37 @@ dictionary can have a <code class="docutils literal notranslate"><span class="pr
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.SequenceAnnotation.groupby">
 <span class="sig-name descname"><span class="pre">groupby</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">group_func</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.SequenceAnnotation.groupby" title="Link to this definition">¶</a></dt>
-<dd><p>Group elements in the current collection by calling ‘group_func’ and using         the results as a dictionary key</p>
+<dd><p>Group elements by the result of <code class="docutils literal notranslate"><span class="pre">group_func</span></code></p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>group_func</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><em>Callable</em></a><em>[</em><em>[</em><em>DAGElement</em><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Hashable" title="(in Python v3.15)"><em>Hashable</em></a><em>]</em>) – Callable[[DagElement], Hashable] receives as input an element                 of the current collection and should return something that can be used                 as a dictionary key (i.e. it should be hashable)</p>
+<dd class="field-odd"><p><strong>group_func</strong> (<em>Callable</em><em>[</em><em>[</em><em>DAGElement</em><em>]</em><em>, </em><em>Hashable</em><em>]</em>) – Called with every element, returns its group</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Dictionary with keys for groups and values individual DirectedAcyclicGraph                 subclasses</p>
+<dd class="field-even"><p>A selection for every group</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.DefaultDict" title="(in Python v3.15)"><em>DefaultDict</em></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Hashable" title="(in Python v3.15)"><em>Hashable</em></a>, <em>DirectedAcyclicGraph</em>]</p>
+<dd class="field-odd"><p>Dict[Hashable, DirectedAcyclicGraph]</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="picea.SequenceAnnotation.pop">
-<span class="sig-name descname"><span class="pre">pop</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.SequenceAnnotation.pop" title="Link to this definition">¶</a></dt>
-<dd><p>Remove an element and return it</p>
+<dt class="sig sig-object py" id="picea.SequenceAnnotation.rename">
+<span class="sig-name descname"><span class="pre">rename</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">old</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">new</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.SequenceAnnotation.rename" title="Link to this definition">¶</a></dt>
+<dd><p>Rename an element, or all elements with a name, and update the elements that name it as parent</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>ID</strong> (<em>Hashable</em>) – ID of the element to remove</p>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The removed element</p>
-</dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>DAGElement</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>old</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Current name</p></li>
+<li><p><strong>new</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – New name, which must not be taken</p></li>
+</ul>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If there is no element with this ID</p>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If no element has the name <code class="docutils literal notranslate"><span class="pre">old</span></code></p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If <code class="docutils literal notranslate"><span class="pre">new</span></code> is taken or empty</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – If <code class="docutils literal notranslate"><span class="pre">new</span></code> is not a string</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
@@ -505,14 +620,15 @@ dictionary can have a <code class="docutils literal notranslate"><span class="pr
 
 <dl class="py class">
 <dt class="sig sig-object py" id="picea.SequenceInterval">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">SequenceInterval</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seqid</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interval_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strand</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">phase</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">children</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">container</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">attributes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceInterval"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceInterval" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">picea.</span></span><span class="sig-name descname"><span class="pre">SequenceInterval</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">feature_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seqid</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interval_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strand</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">phase</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">attributes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceInterval"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceInterval" title="Link to this definition">¶</a></dt>
 <dd><p>Single annotated interval on a sequence, such as a gene, mRNA, exon or CDS. Corresponds to one line in a
 GFF3 or GTF file.</p>
 <p>The eight fixed GFF3 columns are stored as attributes (<code class="docutils literal notranslate"><span class="pre">seqid</span></code>, <code class="docutils literal notranslate"><span class="pre">source</span></code>, <code class="docutils literal notranslate"><span class="pre">interval_type</span></code>, <code class="docutils literal notranslate"><span class="pre">start</span></code>,
 <code class="docutils literal notranslate"><span class="pre">end</span></code>, <code class="docutils literal notranslate"><span class="pre">score</span></code>, <code class="docutils literal notranslate"><span class="pre">strand</span></code>, <code class="docutils literal notranslate"><span class="pre">phase</span></code>). Column 9 attributes are accessed by their exact name and have list
 values: <code class="docutils literal notranslate"><span class="pre">interval[&quot;geneID&quot;]</span></code>, or <code class="docutils literal notranslate"><span class="pre">interval.attributes</span></code> for all attributes. Predefined GFF3 attributes are also
-available in lowercase (<code class="docutils literal notranslate"><span class="pre">interval.name</span></code> for <code class="docutils literal notranslate"><span class="pre">Name</span></code>), and are <code class="docutils literal notranslate"><span class="pre">None</span></code> when missing. The <code class="docutils literal notranslate"><span class="pre">ID</span></code> and <code class="docutils literal notranslate"><span class="pre">Parent</span></code>
-attributes are read-only.</p>
+available in lowercase (<code class="docutils literal notranslate"><span class="pre">interval.name</span></code> for <code class="docutils literal notranslate"><span class="pre">Name</span></code>), and are <code class="docutils literal notranslate"><span class="pre">None</span></code> when missing.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">ID</span></code> and <code class="docutils literal notranslate"><span class="pre">Parent</span></code> attributes are read-only: they are part of the graph, and changed through the
+<a class="reference internal" href="#picea.SequenceAnnotation" title="picea.SequenceAnnotation"><code class="xref py py-class docutils literal notranslate"><span class="pre">SequenceAnnotation</span></code></a> (<code class="docutils literal notranslate"><span class="pre">rename</span></code>, <code class="docutils literal notranslate"><span class="pre">set_feature_id</span></code>). The first <code class="docutils literal notranslate"><span class="pre">ID</span></code> is <a class="reference internal" href="#picea.SequenceInterval.feature_id" title="picea.SequenceInterval.feature_id"><code class="xref py py-attr docutils literal notranslate"><span class="pre">feature_id</span></code></a>.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">interval</span> <span class="o">=</span> <span class="n">SequenceInterval</span><span class="o">.</span><span class="n">from_gff_line</span><span class="p">(</span><span class="s2">"ctg1</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">gene</span><span class="se">\t</span><span class="s2">1000</span><span class="se">\t</span><span class="s2">9000</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">+</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">ID=gene1;Name=EDEN"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">interval</span><span class="o">.</span><span class="n">interval_type</span><span class="p">,</span> <span class="n">interval</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">interval</span><span class="o">.</span><span class="n">end</span><span class="p">,</span> <span class="n">interval</span><span class="o">.</span><span class="n">strand</span>
@@ -527,18 +643,16 @@ attributes are read-only.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>ID</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – Unique identifier</p></li>
+<li><p><strong>feature_id</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – Name (the GFF3 <code class="docutils literal notranslate"><span class="pre">ID</span></code>), <code class="docutils literal notranslate"><span class="pre">None</span></code> for an unnamed interval</p></li>
 <li><p><strong>seqid</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – Name of the sequence the interval is on (e.g. a chromosome)</p></li>
 <li><p><strong>source</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – Program or database that produced the interval</p></li>
 <li><p><strong>interval_type</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – Feature type, e.g. <code class="docutils literal notranslate"><span class="pre">gene</span></code>, <code class="docutils literal notranslate"><span class="pre">mRNA</span></code>, <code class="docutils literal notranslate"><span class="pre">exon</span></code> or <code class="docutils literal notranslate"><span class="pre">CDS</span></code></p></li>
 <li><p><strong>start</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em>) – Start position (as in GFF3: 1-based, inclusive)</p></li>
 <li><p><strong>end</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em>) – End position (as in GFF3: 1-based, inclusive)</p></li>
 <li><p><strong>score</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>]</em>) – Score</p></li>
-<li><p><strong>strand</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – <code class="docutils literal notranslate"><span class="pre">+</span></code>, <code class="docutils literal notranslate"><span class="pre">-</span></code> or <code class="docutils literal notranslate"><span class="pre">.</span></code></p></li>
+<li><p><strong>strand</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – <code class="docutils literal notranslate"><span class="pre">+</span></code>, <code class="docutils literal notranslate"><span class="pre">-</span></code>, <code class="docutils literal notranslate"><span class="pre">.</span></code> or <code class="docutils literal notranslate"><span class="pre">?</span></code></p></li>
 <li><p><strong>phase</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – Phase of CDS intervals: <code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">2</span></code> or <code class="docutils literal notranslate"><span class="pre">.</span></code></p></li>
-<li><p><strong>children</strong> (<em>Optional</em><em>[</em><em>List</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>]</em>) – IDs of child intervals</p></li>
-<li><p><strong>container</strong> (<em>Optional</em><em>[</em><a class="reference internal" href="#picea.SequenceAnnotation" title="picea.SequenceAnnotation"><em>SequenceAnnotation</em></a><em>]</em>) – Annotation the interval belongs to</p></li>
-<li><p><strong>parent</strong> (<em>Optional</em><em>[</em><em>Union</em><em>[</em><em>List</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>]</em>) – IDs of parent intervals</p></li>
+<li><p><strong>parents</strong> (<em>Optional</em><em>[</em><em>Union</em><em>[</em><em>List</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em><em>]</em>) – Names of parent intervals (the GFF3 <code class="docutils literal notranslate"><span class="pre">Parent</span></code>)</p></li>
 <li><p><strong>attributes</strong> (<em>Optional</em><em>[</em><em>Mapping</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>Any</em><em>]</em><em>]</em>) – Column 9 attributes, other than <code class="docutils literal notranslate"><span class="pre">ID</span></code> and <code class="docutils literal notranslate"><span class="pre">Parent</span></code></p></li>
 </ul>
 </dd>
@@ -598,10 +712,23 @@ attributes are read-only.</p>
 </dd></dl>
 
 <dl class="py property">
+<dt class="sig sig-object py" id="picea.SequenceInterval.feature_id">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">feature_id</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#picea.SequenceInterval.feature_id" title="Link to this definition">¶</a></dt>
+<dd><p>the first value of the GFF3 <code class="docutils literal notranslate"><span class="pre">ID</span></code> attribute, or <code class="docutils literal notranslate"><span class="pre">None</span></code>. Lines with the same
+<code class="docutils literal notranslate"><span class="pre">feature_id</span></code> and type are one feature. Change it with <a class="reference internal" href="#picea.SequenceAnnotation.rename" title="picea.SequenceAnnotation.rename"><code class="xref py py-meth docutils literal notranslate"><span class="pre">SequenceAnnotation.rename()</span></code></a> or
+<a class="reference internal" href="#picea.SequenceAnnotation.set_feature_id" title="picea.SequenceAnnotation.set_feature_id"><code class="xref py py-meth docutils literal notranslate"><span class="pre">SequenceAnnotation.set_feature_id()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Name of the interval</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
 <dt class="sig sig-object py" id="picea.SequenceInterval.parent">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">parent</span></span><a class="headerlink" href="#picea.SequenceInterval.parent" title="Link to this definition">¶</a></dt>
-<dd><p>IDs of the direct parent intervals (the GFF3 <code class="docutils literal notranslate"><span class="pre">Parent</span></code> attribute). Can be set with a single ID or a list of
-IDs. See <a class="reference internal" href="#picea.SequenceInterval.parents" title="picea.SequenceInterval.parents"><code class="xref py py-attr docutils literal notranslate"><span class="pre">parents</span></code></a> for all ancestors.</p>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">parent</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.SequenceInterval.parent" title="Link to this definition">¶</a></dt>
+<dd><p>Names of the direct parent intervals (the GFF3 <code class="docutils literal notranslate"><span class="pre">Parent</span></code> attribute), including names that are not linked
+to an interval. See <a class="reference internal" href="#picea.SequenceInterval.parents" title="picea.SequenceInterval.parents"><code class="xref py py-attr docutils literal notranslate"><span class="pre">parents</span></code></a> for all ancestors.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -662,14 +789,16 @@ attribute for the interval itself if it is a gene or mRNA, and for every ancesto
 
 <dl class="py method">
 <dt class="sig sig-object py" id="picea.SequenceInterval.from_gff_line">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_gff_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">gff_line</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">line_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">attribute_parser</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">parse_gff_attribute_string&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceInterval.from_gff_line"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceInterval.from_gff_line" title="Link to this definition">¶</a></dt>
-<dd><p>Create an interval from a single GFF3 line. Intervals without an <code class="docutils literal notranslate"><span class="pre">ID</span></code> attribute get a random UUID.</p>
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_gff_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">gff_line</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">line_number</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">attribute_parser</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">parse_gff_attribute_string&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">problems</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/picea/sequence.html#SequenceInterval.from_gff_line"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#picea.SequenceInterval.from_gff_line" title="Link to this definition">¶</a></dt>
+<dd><p>Create an interval from a single GFF3 line. Problems that don’t prevent storing the line, such as an invalid
+strand, are warned about.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gff_line</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>) – GFF3 formatted line</p></li>
-<li><p><strong>line_number</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em>) – Line number, used in error messages</p></li>
+<li><p><strong>line_number</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em>) – Line number (0-based), used to describe problems</p></li>
 <li><p><strong>attribute_parser</strong> (<em>Callable</em>) – Function that parses column 9 into a dictionary of lists</p></li>
+<li><p><strong>problems</strong> (<em>Optional</em><em>[</em><em>FileProblems</em><em>]</em>) – Collects problems. Problems are immediately warned about when not given.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -679,8 +808,7 @@ attribute for the interval itself if it is a gene or mRNA, and for every ancesto
 <dd class="field-odd"><p><a class="reference internal" href="#picea.SequenceInterval" title="picea.SequenceInterval">SequenceInterval</a></p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the line does not have 9 columns, or if the start, end, score, strand, or phase column has
-    an invalid value</p>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the line does not have 9 columns, or if the start, end or score column has an invalid value</p>
 </dd>
 </dl>
 </dd></dl>
@@ -758,13 +886,6 @@ attributes</p>
 </dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="picea.SequenceInterval.ID">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ID</span></span><a class="headerlink" href="#picea.SequenceInterval.ID" title="Link to this definition">¶</a></dt>
-<dd><p>Unique identifier of the element. Setting a new ID also updates the references of parent and child
-elements, and the key of the element in its container.</p>
-</dd></dl>
-
-<dl class="py property">
 <dt class="sig sig-object py" id="picea.SequenceInterval.attributes">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">attributes</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Attributes</span></span><a class="headerlink" href="#picea.SequenceInterval.attributes" title="Link to this definition">¶</a></dt>
 <dd><p>Attributes of the element, with exact names</p>
@@ -773,15 +894,13 @@ elements, and the key of the element in its container.</p>
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.SequenceInterval.children">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">children</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DirectedAcyclicGraph</span></span><a class="headerlink" href="#picea.SequenceInterval.children" title="Link to this definition">¶</a></dt>
-<dd><p>All descendants of this element (children, their children, etc.), as a new graph of the same type as the
-container</p>
+<dd><p>All descendants of this element (children, their children, etc.), as a selection of the graph</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.SequenceInterval.parents">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">parents</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DirectedAcyclicGraph</span></span><a class="headerlink" href="#picea.SequenceInterval.parents" title="Link to this definition">¶</a></dt>
-<dd><p>All ancestors of this element (parents, their parents, etc.), as a new graph of the same type as the
-container</p>
+<dd><p>All ancestors of this element (parents, their parents, etc.), as a selection of the graph</p>
 </dd></dl>
 
 </dd></dl>
@@ -846,17 +965,21 @@ container</p>
 <li><a class="reference internal" href="#">Sequence annotation</a><ul>
 <li><a class="reference internal" href="#picea.SequenceAnnotation"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation</span></code></a><ul>
 <li><a class="reference internal" href="#picea.SequenceAnnotation.intervals"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.intervals</span></code></a></li>
+<li><a class="reference internal" href="#picea.SequenceAnnotation.select"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.select()</span></code></a></li>
+<li><a class="reference internal" href="#picea.SequenceAnnotation.set_feature_id"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.set_feature_id()</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceAnnotation.from_gtf"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.from_gtf()</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceAnnotation.to_gtf"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.to_gtf()</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceAnnotation.from_gff"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.from_gff()</span></code></a></li>
+<li><a class="reference internal" href="#picea.SequenceAnnotation.add"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.add()</span></code></a></li>
+<li><a class="reference internal" href="#picea.SequenceAnnotation.pop"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.pop()</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceAnnotation.to_gff"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.to_gff()</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceAnnotation.from_json"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.from_json()</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceAnnotation.to_json"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.to_json()</span></code></a></li>
-<li><a class="reference internal" href="#picea.SequenceAnnotation.add"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.add()</span></code></a></li>
+<li><a class="reference internal" href="#picea.SequenceAnnotation.copy"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.copy()</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceAnnotation.elements"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.elements</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceAnnotation.filter"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.filter()</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceAnnotation.groupby"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.groupby()</span></code></a></li>
-<li><a class="reference internal" href="#picea.SequenceAnnotation.pop"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.pop()</span></code></a></li>
+<li><a class="reference internal" href="#picea.SequenceAnnotation.rename"><code class="docutils literal notranslate"><span class="pre">SequenceAnnotation.rename()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#picea.SequenceInterval"><code class="docutils literal notranslate"><span class="pre">SequenceInterval</span></code></a><ul>
@@ -869,6 +992,7 @@ container</p>
 <li><a class="reference internal" href="#picea.SequenceInterval.dbxref"><code class="docutils literal notranslate"><span class="pre">SequenceInterval.dbxref</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceInterval.ontology_term"><code class="docutils literal notranslate"><span class="pre">SequenceInterval.ontology_term</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceInterval.is_circular"><code class="docutils literal notranslate"><span class="pre">SequenceInterval.is_circular</span></code></a></li>
+<li><a class="reference internal" href="#picea.SequenceInterval.feature_id"><code class="docutils literal notranslate"><span class="pre">SequenceInterval.feature_id</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceInterval.parent"><code class="docutils literal notranslate"><span class="pre">SequenceInterval.parent</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceInterval.gff_attributes"><code class="docutils literal notranslate"><span class="pre">SequenceInterval.gff_attributes</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceInterval.gtf_attributes"><code class="docutils literal notranslate"><span class="pre">SequenceInterval.gtf_attributes</span></code></a></li>
@@ -879,7 +1003,6 @@ container</p>
 <li><a class="reference internal" href="#picea.SequenceInterval.from_dict"><code class="docutils literal notranslate"><span class="pre">SequenceInterval.from_dict()</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceInterval.to_dict"><code class="docutils literal notranslate"><span class="pre">SequenceInterval.to_dict()</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceInterval.to_json"><code class="docutils literal notranslate"><span class="pre">SequenceInterval.to_json()</span></code></a></li>
-<li><a class="reference internal" href="#picea.SequenceInterval.ID"><code class="docutils literal notranslate"><span class="pre">SequenceInterval.ID</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceInterval.attributes"><code class="docutils literal notranslate"><span class="pre">SequenceInterval.attributes</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceInterval.children"><code class="docutils literal notranslate"><span class="pre">SequenceInterval.children</span></code></a></li>
 <li><a class="reference internal" href="#picea.SequenceInterval.parents"><code class="docutils literal notranslate"><span class="pre">SequenceInterval.parents</span></code></a></li>
