@@ -25,11 +25,28 @@ Breaking changes to annotations and ontologies:
 - GFF `parent=` is no longer read as `Parent=`, and warns. json files written by older versions have lowercase names.
 - GTF written from GFF3 has exact attribute names (`Name`, not `name`).
 - `parse_gff_attribute_string` has no `case_sensitive_attribute_keys` argument. Item access on `DAGElement` is for attributes only.
+- One interval per GFF line, named by `iv.feature_id` (the first `ID`, or `None`). `iv.ID` is gone. Lines sharing an
+  `ID` are no longer renamed (`c`, `c_1`), unnamed lines no longer get a UUID, and `ann["c"]` raises if several lines are
+  named `c`: use `ann.select(feature_id="c")`.
+- Names and links are edited through the graph: `ann.rename`, `ann.set_feature_id`, `ont.rename`. `iv.ID = ...`,
+  `term.ID = ...` and `iv.parent = ...` raise. `ann[k] = iv` is removed, use `ann.add(iv)`.
+- `add` links the new element to its parents and to the elements that name it as parent, and raises on unknown parents,
+  cycles and taken names. `pop` takes an element or a name, and raises if a child would lose its only parent.
+- `filter`, `groupby`, `children` and `parents` return selections of the same graph; `groupby` returns a `dict`.
+- `SequenceInterval` takes `feature_id=` and `parents=` (was `ID=`, `parent=`, `children=`, `container=`).
+  `OntologyTerm` has no `container=`.
+- `from_gff` and `from_gtf` have no `link_parents` argument. Unknown parents warn instead of raising, in all formats.
+- `to_gff` writes the comments and directives that were read, in place.
 
-Added: RNA, IUPAC nucleotide codes, amino acids `BZJUO`, `alphabet=` arguments, `Sequence.replace`.
+Added: RNA, IUPAC nucleotide codes, amino acids `BZJUO`, `alphabet=` arguments, `Sequence.replace`,
+`SequenceAnnotation.select`, `rename`, `set_feature_id` and `copy`, `Ontology.rename` and `copy`.
 
 Fixed: fasta records without sequence are kept with a warning. They used to take the sequence of the next record, or
 raise an error at the end of a file.
 
 Fixed: GFF attribute names keep their case, names such as `start`, `children` and `container` round-trip, and malformed
 column 9 attributes warn instead of raising.
+
+Fixed: GFF3 round-trips: lines sharing an `ID` (such as the CDS lines of the GFF3 specification), `ID=a,b`, unknown
+parents, parents closing a cycle, invalid strands and phases, a start after the end, and comments are kept, with a
+warning where the file is malformed.

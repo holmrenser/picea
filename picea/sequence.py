@@ -1,6 +1,5 @@
 import json
 import re
-import uuid
 from abc import ABCMeta, abstractmethod
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
@@ -489,55 +488,132 @@ def parse_gff_attribute_string(
 
 
 class SequenceAnnotation(DirectedAcyclicGraph):
-    """Sequence annotation: a collection of :class:`SequenceInterval` objects (genes, mRNAs, exons, ...) stored by
-    ID, and linked into a directed acyclic graph by their ``Parent`` attributes.
+    """Sequence annotation: a collection of :class:`SequenceInterval` objects (genes, mRNAs, exons, ...), one per GFF3
+    line, linked into a directed acyclic graph by their ``Parent`` attributes.
 
-    Intervals with duplicate IDs are renamed (``ID_1``, ``ID_2``, ...) with a warning.
+    The GFF3 ``ID`` of a line is its :attr:`~SequenceInterval.feature_id`. Lines with the same ``feature_id`` and type
+    are one feature (such as a CDS split over several lines), and a child is linked to every line of its parent.
+    Lines without an ``ID`` are unnamed: they can't be parents, and are reached by object, not by name.
+
+    ``annotation["x"]`` returns the one interval named ``x``, and raises if several lines have that name: use
+    :meth:`select` to get all of them. Selections (from :meth:`select`, :meth:`filter`, :meth:`groupby` and the
+    ``children`` and ``parents`` of intervals) hold the same interval objects as the annotation they come from.
 
     Examples:
         >>> gff = (
         ...     "ctg1\\t.\\tgene\\t1\\t90\\t.\\t+\\t.\\tID=gene1\\n"
         ...     "ctg1\\t.\\tmRNA\\t1\\t90\\t.\\t+\\t.\\tID=mRNA1;Parent=gene1\\n"
+        ...     "ctg1\\t.\\tCDS\\t1\\t30\\t.\\t+\\t0\\tID=cds1;Parent=mRNA1\\n"
+        ...     "ctg1\\t.\\tCDS\\t61\\t90\\t.\\t+\\t0\\tID=cds1;Parent=mRNA1\\n"
         ... )
         >>> annotation = SequenceAnnotation.from_gff(string=gff)
         >>> len(annotation)
-        2
+        4
         >>> annotation["mRNA1"].parent
         ['gene1']
-        >>> [interval.ID for interval in annotation["gene1"].children]
-        ['mRNA1']
+        >>> [interval.feature_id for interval in annotation["gene1"].children]
+        ['mRNA1', 'cds1', 'cds1']
+        >>> [interval.start for interval in annotation.select(feature_id="cds1")]
+        [1, 61]
+        >>> annotation.rename("cds1", "protein1")
+        >>> annotation["mRNA1"].children.select(feature_id="protein1").elements[0].end
+        30
 
     Args:
         sequence (Optional[Sequence]): Annotated sequence
     """
 
+    _copied_state = ("_gff_headers", "_comments", "_trailing_comments")
+    _parent_label = "Parent"
+    _selectable = ("feature_id", "seqid", "start", "end", "strand", "interval_type")
+
     def __init__(self, sequence: Optional["Sequence"] = None) -> None:
         super().__init__()
         self.sequence = sequence
-        self._gff_headers = list()
+        # comments and directives before the first line
+        self._gff_headers: List[str] = list()
+        # comments and directives after the first line: by the key of the line they precede, or at the end
+        self._comments: Dict[int, List[str]] = dict()
+        self._trailing_comments: List[str] = list()
 
     @property
-    def intervals(self):
+    def intervals(self) -> List["SequenceInterval"]:
         """List of all intervals"""
         return list(self)
 
-    def _link_parents(self) -> None:
+    def _check_element(self, element: Any) -> None:
+        if not isinstance(element, SequenceInterval):
+            raise TypeError(f"Can only add SequenceInterval objects, not {type(element).__name__}")
+
+    def _check_new_line(self, element: "SequenceInterval", same_name: List["SequenceInterval"]) -> None:
+        for other in same_name:
+            if other._line_key() != element._line_key():
+                raise ValueError(
+                    f"{element.feature_id} is taken by an interval with a different seqid, type, strand or parents"
+                )
+
+    def _check_rename(self, name: str, elements: List["SequenceInterval"]) -> None:
+        types = sorted({str(element.interval_type) for element in elements})
+        if len(types) > 1:
+            raise ValueError(f"{name} names intervals of several types ({', '.join(types)}), use set_feature_id")
+
+    def select(self, **criteria: Any) -> "SequenceAnnotation":
+        """Select the intervals that match all criteria. Every criterion is a value that must be equal.
+
+        Examples:
+            >>> gff = "ctg1\\t.\\tgene\\t1\\t90\\t.\\t+\\t.\\tID=gene1\\nctg1\\t.\\texon\\t1\\t30\\t.\\t+\\t.\\tParent=gene1\\n"
+            >>> annotation = SequenceAnnotation.from_gff(string=gff)
+            >>> [interval.interval_type for interval in annotation.select(start=1, strand="+")]
+            ['gene', 'exon']
+            >>> len(annotation.select(feature_id=None))
+            1
+
+        Args:
+            **criteria: Any of ``feature_id``, ``seqid``, ``start``, ``end``, ``strand`` and ``interval_type``
+
+        Returns:
+            SequenceAnnotation: Selection, empty if no interval matches
+
+        Raises:
+            TypeError: For other keywords
         """
-        Add explicit link from parent to child intervals
-        GFF/GTF files only contain links of child to parent
-        This modifies elements in place
+        unknown = set(criteria) - set(self._selectable)
+        if unknown:
+            raise TypeError(f"Can not select by {', '.join(sorted(unknown))}, only by {', '.join(self._selectable)}")
+        intervals = self
+        if isinstance(criteria.get("feature_id"), str):
+            intervals = self._find(criteria["feature_id"])
+        return self._select(
+            interval
+            for interval in intervals
+            if all(getattr(interval, name) == value for name, value in criteria.items())
+        )
+
+    def set_feature_id(self, interval: "SequenceInterval", feature_id: Optional[str]) -> None:
+        """Set the ``feature_id`` (the GFF3 ``ID``) of a single line, and update the ``Parent`` attributes of its
+        children. Use :meth:`rename` to rename a feature that spans several lines.
+
+        Args:
+            interval (SequenceInterval): Interval in this annotation
+            feature_id (Optional[str]): New name, ``None`` to remove it
+
+        Raises:
+            KeyError: If the interval is not in this annotation
+            ValueError: If the name is taken, if the interval is one line of a feature with several lines, or if it
+                has children and ``feature_id`` is ``None``
         """
-        for interval in self:
-            if interval.parent:
-                for parent_ID in interval.parent:
-                    try:
-                        parent = self[parent_ID]
-                    except KeyError as exc:
-                        raise KeyError(
-                            f"Interval {interval.ID} is listing {parent_ID} "
-                            "as Parent, but parent could not be found."
-                        ) from exc
-                    parent._children.append(interval.ID)
+        owner = self._owner
+        interval = owner._resolve(interval)
+        old = interval.feature_id
+        if feature_id == old:
+            return
+        if old is not None and any(
+            other is not interval and other.interval_type == interval.interval_type for other in owner._find(old)
+        ):
+            raise ValueError(f"This interval is one line of the feature {old}, use rename to rename all its lines")
+        if feature_id is not None:
+            owner._check_name(feature_id)
+        owner._change_name([interval], feature_id)
 
     @classmethod
     def from_gtf(
@@ -545,7 +621,6 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         filename: Optional[str] = None,
         string: Optional[str] = None,
         sequence: Optional["Sequence"] = None,
-        link_parents: Optional[bool] = True,
     ) -> "SequenceAnnotation":
         """Read a GTF formatted file or string. Exactly one of ``filename`` or ``string`` must be given.
 
@@ -563,15 +638,13 @@ class SequenceAnnotation(DirectedAcyclicGraph):
             >>> gene = annotation["g1"]
             >>> gene.start, gene.end
             (100, 400)
-            >>> [interval.ID for interval in gene.children]
+            >>> [interval.feature_id for interval in gene.children]
             ['t1', 't1.exon_0', 't1.exon_1']
 
         Args:
             filename (Optional[str]): GTF filename
             string (Optional[str]): GTF formatted string
             sequence (Optional[Sequence]): Annotated sequence
-            link_parents (Optional[bool]): Link parent intervals to their children, so that
-                :attr:`~SequenceInterval.children` works
 
         Returns:
             SequenceAnnotation: Sequence annotation
@@ -594,7 +667,9 @@ class SequenceAnnotation(DirectedAcyclicGraph):
                     sequence_annotation._gff_headers.append(line)
                 continue
             header = False
-            intervals.append(SequenceInterval.from_gtf_line(gtf_line=line, line_number=line_number))
+            interval = SequenceInterval.from_gtf_line(gtf_line=line, line_number=line_number)
+            interval._line_number = line_number
+            intervals.append(interval)
 
         def first_value(interval: "SequenceInterval", key: str) -> Optional[str]:
             values = interval._attributes.get(key)
@@ -617,37 +692,41 @@ class SequenceAnnotation(DirectedAcyclicGraph):
             gene_id = first_value(interval, "gene_id")
             transcript_id = first_value(interval, "transcript_id")
             if interval.interval_type == "gene" and gene_id:
-                interval._ID = gene_id
+                interval._ids = [gene_id]
             elif interval.interval_type in ("transcript", "mRNA") and transcript_id:
-                interval._ID = transcript_id
+                interval._ids = [transcript_id]
                 interval.interval_type = "mRNA"
-                interval.parent = [gene_id] if gene_id else []
+                interval._parents = [gene_id] if gene_id else []
             elif not gene_id:
                 # not part of a gene (GTF requires a gene_id, but GFF3 converted to GTF can lack it)
                 child_count = child_counter[(None, interval.interval_type)]
                 child_counter[(None, interval.interval_type)] += 1
-                interval._ID = f"{interval.interval_type}_{child_count}"
-                interval.parent = []
+                interval._ids = [f"{interval.interval_type}_{child_count}"]
+                interval._parents = []
             else:
                 if gene_id not in gene_ids and gene_id not in new_genes:
                     new_genes[gene_id] = SequenceInterval._spanning_interval(
-                        interval, ID=gene_id, interval_type="gene", parent=None, attributes=dict(gene_id=gene_id)
+                        interval,
+                        feature_id=gene_id,
+                        interval_type="gene",
+                        parents=None,
+                        attributes=dict(gene_id=gene_id),
                     )
                     ordered_intervals.append(new_genes[gene_id])
                 if transcript_id and transcript_id not in transcript_ids and transcript_id not in new_transcripts:
                     new_transcripts[transcript_id] = SequenceInterval._spanning_interval(
                         interval,
-                        ID=transcript_id,
+                        feature_id=transcript_id,
                         interval_type="mRNA",
-                        parent=[gene_id],
+                        parents=[gene_id],
                         attributes=dict(gene_id=gene_id, transcript_id=transcript_id),
                     )
                     ordered_intervals.append(new_transcripts[transcript_id])
                 parent_id = transcript_id or gene_id
                 child_count = child_counter[(parent_id, interval.interval_type)]
                 child_counter[(parent_id, interval.interval_type)] += 1
-                interval._ID = f"{parent_id}.{interval.interval_type}_{child_count}"
-                interval.parent = [parent_id]
+                interval._ids = [f"{parent_id}.{interval.interval_type}_{child_count}"]
+                interval._parents = [parent_id]
             ordered_intervals.append(interval)
 
         for interval in intervals:
@@ -660,12 +739,10 @@ class SequenceAnnotation(DirectedAcyclicGraph):
                     spanning_interval.end = max(spanning_interval.end, interval.end)
 
         for interval in ordered_intervals:
-            interval._container = sequence_annotation
-            sequence_annotation[interval.ID] = interval
-
-        if link_parents:
-            sequence_annotation._link_parents()
-
+            sequence_annotation._insert(interval)
+        problems = FileProblems()
+        sequence_annotation._link_all(problems)
+        problems.warn()
         return sequence_annotation
 
     def to_gtf(self) -> str:
@@ -682,20 +759,23 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         filename: Optional[str] = None,
         string: Optional[str] = None,
         sequence: Optional["Sequence"] = None,
-        link_parents: bool = True,
     ) -> "SequenceAnnotation":
-        """Read a GFF3 formatted file or string. Exactly one of ``filename`` or ``string`` must be given. Comment lines
-        are skipped, and reading stops at a ``##FASTA`` line.
+        """Read a GFF3 formatted file or string. Exactly one of ``filename`` or ``string`` must be given.
+
+        Comments and directives before the first line with an interval are kept, and written by :meth:`to_gff`.
+        Reading stops at a ``##FASTA`` line. Problems in the file are warned about, see ``specs/0.1.0.md``: lines are
+        kept as they are whenever possible, so that they can be written unchanged.
 
         Args:
             filename (Optional[str]): GFF3 filename
             string (Optional[str]): GFF3 formatted string
             sequence (Optional[Sequence]): Annotated sequence
-            link_parents (bool): Link parent intervals to their children, so that
-                :attr:`~SequenceInterval.children` works
 
         Returns:
             SequenceAnnotation: Sequence annotation
+
+        Raises:
+            ValueError: If a line does not have 9 columns, or a start or end that is not an integer
         """
         assert filename or string
         assert not (filename and string)
@@ -705,40 +785,102 @@ class SequenceAnnotation(DirectedAcyclicGraph):
             with open(filename) as filehandle:
                 string = filehandle.read()
         problems = FileProblems()
+        comments: List[str] = []
         for line_number, line in enumerate(string.split("\n")):
             line = line.strip()
             if not line:
                 continue
             if line == "##FASTA":
+                problems.add("Dropped ##FASTA section, the file will not round-trip", line_number)
                 break
             if line[0] == "#":
                 if header:
                     sequence_annotation._gff_headers.append(line)
+                else:
+                    comments.append(line)
                 continue
-            else:
-                header = False
-
+            header = False
             interval = SequenceInterval.from_gff_line(
                 gff_line=line,
                 line_number=line_number,
                 attribute_parser=partial(parse_gff_attribute_string, problems=problems, line_number=line_number),
+                problems=problems,
             )
-            interval._container = sequence_annotation
-            sequence_annotation[interval.ID] = interval
+            interval._line_number = line_number
+            sequence_annotation._insert(interval)
+            if comments:
+                sequence_annotation._comments[interval._key] = comments
+                comments = []
+        sequence_annotation._trailing_comments = comments
+        sequence_annotation._check_shared_ids(problems)
+        sequence_annotation._link_all(problems)
         problems.warn()
-
-        if link_parents:
-            sequence_annotation._link_parents()
-
         return sequence_annotation
 
+    def _check_shared_ids(self, problems: "FileProblems") -> None:
+        for keys in self._names.values():
+            lines = [self._elements[key] for key in keys]
+            if len({line._line_key() for line in lines}) > 1:
+                for line in lines:
+                    problems.add("Lines sharing an ID differ in seqid, type, strand or Parent", line._line_number)
+
+    def add(self, element: "SequenceInterval") -> None:
+        super().add(element)
+        # new lines go after the comments at the end of the file
+        if self._trailing_comments:
+            self._comments[element._key] = self._trailing_comments
+            self._trailing_comments = []
+
+    def pop(self, item: Union[str, "SequenceInterval"]) -> "SequenceInterval":
+        interval = self._resolve(item) if not self._is_selection else item
+        key = getattr(interval, "_key", None)
+        popped = super().pop(item)
+        # comments before the removed line move to the next line
+        comments = self._comments.pop(key, None)
+        if comments:
+            next_key = next((other for other in self._elements if other > key), None)
+            if next_key is None:
+                self._trailing_comments = comments + self._trailing_comments
+            else:
+                self._comments[next_key] = comments + self._comments.get(next_key, [])
+        return popped
+
+    add.__doc__ = DirectedAcyclicGraph.add.__doc__
+    pop.__doc__ = DirectedAcyclicGraph.pop.__doc__
+
     def to_gff(self) -> str:
-        """GFF3 formatted string with all intervals (without header lines)
+        """GFF3 formatted string with the comments and directives that were read, and all intervals. A selection is
+        written with the header and the comments before its lines.
+
+        A ``###`` directive promises that no later line refers to an earlier one. It is left out where an edit broke
+        that promise.
 
         Returns:
             str: GFF3 formatted string
         """
-        return "".join(interval.to_gff_line(trailing_newline=True) for interval in self)
+        owner = self._owner
+        intervals = list(self)
+        position = {interval._key: index for index, interval in enumerate(intervals)}
+        # crossing[i] counts the links between a line before line i and a line from line i onward
+        crossing = [0] * (len(intervals) + 1)
+        for index, interval in enumerate(intervals):
+            for parent_key in interval._parent_keys:
+                other = position.get(parent_key)
+                if other is not None and other != index:
+                    first, last = sorted((index, other))
+                    crossing[first + 1] += 1
+                    crossing[last + 1] -= 1
+        lines = list(owner._gff_headers)
+        crossed = 0
+        for index, interval in enumerate(intervals):
+            crossed += crossing[index]
+            lines.extend(
+                comment for comment in owner._comments.get(interval._key, ()) if not (comment == "###" and crossed)
+            )
+            lines.append(interval.to_gff_line())
+        if not self._is_selection:
+            lines.extend(owner._trailing_comments)
+        return "".join(f"{line}\n" for line in lines)
 
     @classmethod
     def from_json(
@@ -774,14 +916,12 @@ class SequenceAnnotation(DirectedAcyclicGraph):
 
         for top_dict in gene_dicts:
             child_dicts = top_dict.pop("children", list())
-            top_interval = SequenceInterval.from_dict(interval_dict=top_dict)
-            top_interval._container = sequence_annotation
-            sequence_annotation[top_interval.ID] = top_interval
+            sequence_annotation._insert(SequenceInterval.from_dict(interval_dict=top_dict))
             for child_dict in child_dicts:
-                child_interval = SequenceInterval.from_dict(interval_dict=child_dict)
-                child_interval._container = sequence_annotation
-                sequence_annotation[child_interval.ID] = child_interval
-        sequence_annotation._link_parents()
+                sequence_annotation._insert(SequenceInterval.from_dict(interval_dict=child_dict))
+        problems = FileProblems()
+        sequence_annotation._link_all(problems)
+        problems.warn()
         return sequence_annotation
 
     def to_json(self, indent: Optional[int] = None) -> str:
@@ -804,8 +944,10 @@ class SequenceInterval(DAGElement):
     The eight fixed GFF3 columns are stored as attributes (``seqid``, ``source``, ``interval_type``, ``start``,
     ``end``, ``score``, ``strand``, ``phase``). Column 9 attributes are accessed by their exact name and have list
     values: ``interval["geneID"]``, or ``interval.attributes`` for all attributes. Predefined GFF3 attributes are also
-    available in lowercase (``interval.name`` for ``Name``), and are ``None`` when missing. The ``ID`` and ``Parent``
-    attributes are read-only.
+    available in lowercase (``interval.name`` for ``Name``), and are ``None`` when missing.
+
+    The ``ID`` and ``Parent`` attributes are read-only: they are part of the graph, and changed through the
+    :class:`SequenceAnnotation` (``rename``, ``set_feature_id``). The first ``ID`` is :attr:`feature_id`.
 
     Examples:
         >>> interval = SequenceInterval.from_gff_line("ctg1\\t.\\tgene\\t1000\\t9000\\t.\\t+\\t.\\tID=gene1;Name=EDEN")
@@ -818,18 +960,16 @@ class SequenceInterval(DAGElement):
         {'ID': ('gene1',), 'Name': ['EDEN'], 'geneID': ['x']}
 
     Args:
-        ID (Optional[str]): Unique identifier
+        feature_id (Optional[str]): Name (the GFF3 ``ID``), ``None`` for an unnamed interval
         seqid (Optional[str]): Name of the sequence the interval is on (e.g. a chromosome)
         source (Optional[str]): Program or database that produced the interval
         interval_type (Optional[str]): Feature type, e.g. ``gene``, ``mRNA``, ``exon`` or ``CDS``
         start (Optional[int]): Start position (as in GFF3: 1-based, inclusive)
         end (Optional[int]): End position (as in GFF3: 1-based, inclusive)
         score (Optional[float]): Score
-        strand (Optional[str]): ``+``, ``-`` or ``.``
+        strand (Optional[str]): ``+``, ``-``, ``.`` or ``?``
         phase (Optional[str]): Phase of CDS intervals: ``0``, ``1``, ``2`` or ``.``
-        children (Optional[List[str]]): IDs of child intervals
-        container (Optional[SequenceAnnotation]): Annotation the interval belongs to
-        parent (Optional[Union[List[str], str]]): IDs of parent intervals
+        parents (Optional[Union[List[str], str]]): Names of parent intervals (the GFF3 ``Parent``)
         attributes (Optional[Mapping[str, Any]]): Column 9 attributes, other than ``ID`` and ``Parent``
     """
 
@@ -858,7 +998,7 @@ class SequenceInterval(DAGElement):
 
     def __init__(
         self,
-        ID: Optional[str] = None,
+        feature_id: Optional[str] = None,
         seqid: Optional[str] = None,
         source: Optional[str] = None,
         interval_type: Optional[str] = None,
@@ -867,13 +1007,14 @@ class SequenceInterval(DAGElement):
         score: Optional[float] = None,
         strand: Optional[str] = None,
         phase: Optional[str] = None,
-        children: Optional[List[str]] = None,
-        container: Optional[SequenceAnnotation] = None,
-        parent: Optional[Union[List[str], str]] = None,
+        parents: Optional[Union[List[str], str]] = None,
         attributes: Optional[Mapping[str, Any]] = None,
     ):
-        parents = [parent] if isinstance(parent, str) else parent
-        super().__init__(ID=ID, children=children, container=container, parents=parents, attributes=attributes)
+        if feature_id is not None and (not isinstance(feature_id, str) or not feature_id):
+            raise TypeError("feature_id must be a non-empty string or None")
+        # values of the GFF3 ID attribute: the first is the feature_id
+        self._ids: List[str] = [] if feature_id is None else [feature_id]
+        super().__init__(parents=parents, attributes=attributes)
 
         # Standard gff fields
         self.seqid = seqid
@@ -886,28 +1027,51 @@ class SequenceInterval(DAGElement):
         self.phase = phase
 
     def _graph_attributes(self) -> Dict[str, List[str]]:
-        return dict(ID=[] if self.ID is None else [self.ID], Parent=self._parents or [])
+        return dict(ID=self._ids, Parent=self._parents)
 
     def __repr__(self):
         return (
             f"<SequenceInterval type={self.interval_type} "
-            f"ID={self.ID} "
+            f"feature_id={self.feature_id} "
             f"loc={self.seqid}..{self.start}..{self.end}..{self.strand} "
             f"at {hex(id(self))}>"
         )
 
-    @property
-    def parent(self):
-        """IDs of the direct parent intervals (the GFF3 ``Parent`` attribute). Can be set with a single ID or a list of
-        IDs. See :attr:`parents` for all ancestors.
-        """
-        return self._parents
+    def _describe(self) -> str:
+        if self.feature_id is not None:
+            return self.feature_id
+        return f"unnamed {self.interval_type} at {self.seqid}:{self.start}-{self.end}"
 
-    @parent.setter
-    def parent(self, parent_ID: Union[List[str], str]):
-        if isinstance(parent_ID, str):
-            parent_ID = [parent_ID]
-        self._parents = parent_ID
+    @property
+    def feature_id(self) -> Optional[str]:
+        """Name of the interval: the first value of the GFF3 ``ID`` attribute, or ``None``. Lines with the same
+        ``feature_id`` and type are one feature. Change it with :meth:`SequenceAnnotation.rename` or
+        :meth:`SequenceAnnotation.set_feature_id`.
+        """
+        return self._ids[0] if self._ids else None
+
+    @property
+    def _name(self) -> Optional[str]:
+        return self.feature_id
+
+    def _set_name(self, name: Optional[str]) -> None:
+        if name is None:
+            self._ids = []
+        elif self._ids:
+            self._ids[0] = name
+        else:
+            self._ids = [name]
+
+    def _line_key(self) -> Tuple[Any, ...]:
+        """What the lines of one feature must share"""
+        return (self.seqid, self.interval_type, self.strand, tuple(self._parents))
+
+    @property
+    def parent(self) -> List[str]:
+        """Names of the direct parent intervals (the GFF3 ``Parent`` attribute), including names that are not linked
+        to an interval. See :attr:`parents` for all ancestors.
+        """
+        return list(self._parents)
 
     @property
     def gff_attributes(self) -> Dict[str, List[str]]:
@@ -920,34 +1084,33 @@ class SequenceInterval(DAGElement):
         attribute for the interval itself if it is a gene or mRNA, and for every ancestor (e.g. ``transcript_id`` and
         ``gene_id`` for an exon). Intervals with multiple parents of the same type get a single ``<type>_id``.
         """
+
         def get_gtf_type(gff_interval_type):
             return self._gtf_interval_types.get(gff_interval_type, gff_interval_type)
 
-        if self.parents:
-            parent_ids = {f"{get_gtf_type(parent.interval_type)}_id": parent.ID for parent in self.parents}
-        else:
-            parent_ids = dict()
+        ancestors = self.parents if self._container is not None else []
+        parent_ids = {f"{get_gtf_type(parent.interval_type)}_id": parent.feature_id for parent in ancestors}
 
         attributes = {key: value for key, value in self.gff_attributes.items() if key not in ("ID", "Parent")}
         if self.interval_type == "gene":
-            attributes["gene_id"] = self.ID
+            attributes["gene_id"] = self.feature_id
         elif self.interval_type == "mRNA":
-            attributes["transcript_id"] = self.ID
+            attributes["transcript_id"] = self.feature_id
         return {**attributes, **parent_ids}
 
     @classmethod
     def _spanning_interval(
         cls,
         child: "SequenceInterval",
-        ID: str,
+        feature_id: str,
         interval_type: str,
-        parent: Optional[List[str]],
+        parents: Optional[List[str]],
         attributes: Mapping[str, Any],
     ) -> "SequenceInterval":
         """Create an interval (e.g. a gene) on the same sequence and strand as ``child``, starting with the span of
         ``child``"""
         return cls(
-            ID=ID,
+            feature_id=feature_id,
             seqid=child.seqid,
             source=child.source,
             interval_type=interval_type,
@@ -956,7 +1119,7 @@ class SequenceInterval(DAGElement):
             score=".",
             strand=child.strand,
             phase=".",
-            parent=parent,
+            parents=parents,
             attributes=attributes,
         )
 
@@ -1003,74 +1166,58 @@ class SequenceInterval(DAGElement):
         gff_line: Optional[str] = None,
         line_number: Optional[int] = None,
         attribute_parser: Callable = parse_gff_attribute_string,
+        problems: Optional[FileProblems] = None,
     ) -> "SequenceInterval":
-        """Create an interval from a single GFF3 line. Intervals without an ``ID`` attribute get a random UUID.
+        """Create an interval from a single GFF3 line. Problems that don't prevent storing the line, such as an invalid
+        strand, are warned about.
 
         Args:
             gff_line (Optional[str]): GFF3 formatted line
-            line_number (Optional[int]): Line number, used in error messages
+            line_number (Optional[int]): Line number (0-based), used to describe problems
             attribute_parser (Callable): Function that parses column 9 into a dictionary of lists
+            problems (Optional[FileProblems]): Collects problems. Problems are immediately warned about when not given.
 
         Returns:
             SequenceInterval: Interval
 
         Raises:
-            ValueError: If the line does not have 9 columns, or if the start, end, score, strand, or phase column has
-                an invalid value
+            ValueError: If the line does not have 9 columns, or if the start, end or score column has an invalid value
         """
+        found = problems if problems is not None else FileProblems()
+        where = f", line {line_number + 1}" if line_number is not None else ""
         gff_parts = gff_line.split("\t")
         if len(gff_parts) != 9:
-            error = f"GFF and GTF lines must have 9 tab-separated columns, found {len(gff_parts)}"
-            if line_number:
-                error = f"{error}, line {line_number}"
-            raise ValueError(error)
+            raise ValueError(f"GFF and GTF lines must have 9 tab-separated columns, found {len(gff_parts)}{where}")
         seqid, source, interval_type, start, end, score, strand, phase = gff_parts[:8]
         try:
             start = int(start)
             end = int(end)
         except ValueError as err:
-            error = "GFF start and end fields must be integer"
-            if line_number:
-                error = f"{error}, gff line {line_number}"
-            raise ValueError(error) from err
+            raise ValueError(f"GFF start and end fields must be integer{where}") from err
+        if start > end:
+            found.add("Start after end", line_number)
 
         if score != ".":
             try:
                 score = float(score)
             except ValueError as err:
-                error = "GFF score field must be a float"
-                if line_number:
-                    error = f"{error}, gff line {line_number}"
-                raise ValueError(error) from err
+                raise ValueError(f"GFF score field must be a float{where}") from err
 
-        if strand not in ("+", "-", "."):
-            error = 'GFF strand must be one of "+", "-" or "."'
-            if line_number:
-                error = f"{error}, gff line {line_number}"
-            raise ValueError(error)
+        if strand not in ("+", "-", ".", "?"):
+            found.add('Invalid strand (not "+", "-", "." or "?"), kept as it is', line_number)
 
-        if phase not in ("0", "1", "2", "."):
-            error = 'GFF phase must be one of "0", "1", "2" or "."'
-            if line_number:
-                error = f"{error}, gff line {line_number}"
-            raise ValueError(error)
-        elif phase != ".":
+        if phase in ("0", "1", "2"):
             phase = int(phase)
-
-        # Disable phase checking of CDS for now...
-        # if interval_type == 'CDS' and phase not in ('0', '1', '2'):
-        #     error = 'GFF intervals of type CDS must have phase of\
-        #         "0", "1" or "2"'
-        #     if line_number:
-        #         error = f'{error}, gff line {line_number}'
-        #         raise ValueError(error)
+        elif phase != ".":
+            found.add('Invalid phase (not "0", "1", "2" or "."), kept as it is', line_number)
 
         attributes = attribute_parser(gff_parts[8])
+        ids = attributes.pop("ID", [])
+        if len(ids) > 1:
+            found.add("Several values of ID, the first is the feature_id", line_number)
+        parents = attributes.pop("Parent", None)
 
-        ID = attributes.pop("ID", [str(uuid.uuid4())])[0]
-        parent = attributes.pop("Parent", None)
-
-        return cls(
+        interval = cls(
             seqid=seqid,
             source=source,
             interval_type=interval_type,
@@ -1079,10 +1226,13 @@ class SequenceInterval(DAGElement):
             score=score,
             strand=strand,
             phase=phase,
-            ID=ID,
-            parent=parent,
+            parents=parents,
             attributes=attributes,
         )
+        interval._ids = ids
+        if problems is None:
+            found.warn()
+        return interval
 
     def to_gff_line(self, trailing_newline: bool = False) -> str:
         """GFF3 formatted line
@@ -1093,18 +1243,10 @@ class SequenceInterval(DAGElement):
         Returns:
             str: GFF3 formatted line
         """
-        # attributes = dict(ID=self.ID, **self.gff_attributes)
-
+        columns = [getattr(self, column) for column in self._fields]
         gff_line = "\t".join(
             [
-                self.seqid,
-                self.source,
-                self.interval_type,
-                str(self.start),
-                str(self.end),
-                str(self.score),
-                self.strand,
-                str(self.phase),
+                *("." if value is None else str(value) for value in columns),
                 format_gff_attribute_string(self.gff_attributes),
             ]
         )
@@ -1124,8 +1266,9 @@ class SequenceInterval(DAGElement):
         """
         interval_dict = dict(interval_dict)
         attributes = dict(interval_dict.pop("attributes", dict()))
-        parent = attributes.pop("Parent", None)
-        return cls(**interval_dict, attributes=attributes, parent=parent)
+        parents = attributes.pop("Parent", None)
+        feature_id = interval_dict.pop("ID", None)
+        return cls(**interval_dict, feature_id=feature_id, attributes=attributes, parents=parents)
 
     def to_dict(self, include_children: bool = False) -> Dict[str, Any]:
         """Dictionary with the eight fixed GFF3 fields, ``ID``, and an ``attributes`` dictionary with all other
@@ -1140,7 +1283,7 @@ class SequenceInterval(DAGElement):
         attributes = self.gff_attributes
         attributes.pop("ID", None)
         interval_dict = dict(
-            ID=self.ID,
+            ID=self.feature_id,
             seqid=self.seqid,
             source=self.source,
             interval_type=self.interval_type,

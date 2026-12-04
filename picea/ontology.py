@@ -4,6 +4,7 @@ from itertools import groupby
 from typing import Any, List, Mapping, Optional
 
 from .dag import DAGElement, DirectedAcyclicGraph, attribute_shortcut
+from .sequence import FileProblems
 
 
 class OntologyTerm(DAGElement):
@@ -14,7 +15,6 @@ class OntologyTerm(DAGElement):
     Args:
         ID (str): Term ID, e.g. ``GO:0008150``
         parents (Optional[List[str]]): IDs of parent terms
-        container (Optional[Ontology]): Ontology the term belongs to
         attributes (Optional[Mapping[str, Any]]): OBO tags
     """
 
@@ -26,10 +26,39 @@ class OntologyTerm(DAGElement):
         self,
         ID: str,
         parents: Optional[List[str]] = None,
-        container: Optional["Ontology"] = None,
         attributes: Optional[Mapping[str, Any]] = None,
     ):
-        super().__init__(ID=ID, parents=parents, container=container, attributes=attributes)
+        if not isinstance(ID, str) or not ID:
+            raise TypeError("Term IDs must be non-empty strings")
+        self._ID = ID
+        super().__init__(parents=parents, attributes=attributes)
+
+    @property
+    def ID(self) -> str:
+        """Unique identifier of the term. Use :meth:`Ontology.rename` to change it."""
+        return self._ID
+
+    @property
+    def _name(self) -> str:
+        return self._ID
+
+    def _set_name(self, name: str) -> None:
+        self._ID = name
+
+    def _parent_renamed(self, old: str, new: str) -> None:
+        super()._parent_renamed(old, new)
+
+        def renamed(value: str, position: int) -> str:
+            reference, separator, comment = value.partition("!")
+            words = reference.split()
+            if len(words) > position and words[position] == old:
+                words[position] = new
+                return " ".join(words) + (f" {separator}{comment}" if separator else "")
+            return value
+
+        for name, position in (("is_a", 0), ("relationship", 1)):
+            if name in self._attributes:
+                self._attributes[name] = [renamed(value, position) for value in self._attributes[name]]
 
     def _graph_attributes(self):
         return dict(id=[self.ID])
@@ -58,17 +87,41 @@ class Ontology(DirectedAcyclicGraph):
         ['SO:0000704']
     """
 
+    _copied_state = ("_header",)
+    _parent_label = "is_a or part_of parent"
+
     def __init__(self):
         super().__init__()
         self._header: List[str] = []
 
     def __getitem__(self, ID) -> OntologyTerm:
-        term = self._elements[ID]
-        if not term._children and not term._parents and term._attributes.get("alt_id"):
+        term = super().__getitem__(ID)
+        if not term._child_keys and not term._parent_keys and term._attributes.get("alt_id"):
             alt_id = term._attributes["alt_id"][0]
-            term = self._elements[alt_id]
-            warnings.warn(f"Accessed GO term by alt ID {ID}, " f"returning main GO term with ID {alt_id}")
+            term = super().__getitem__(alt_id)
+            warnings.warn(f"Accessed GO term by alt ID {ID}, returning main GO term with ID {alt_id}")
         return term
+
+    def __setitem__(self, ID: str, term: OntologyTerm) -> None:
+        """Add a term with this ID. A taken ID is made unique (``ID_1``, ``ID_2``, ...) with a warning."""
+        self._check_owner("add to")
+        term._ID = self._unique_ID(ID)
+        self.add(term)
+
+    def _unique_ID(self, ID: str) -> str:
+        if ID not in self._names:
+            return ID
+        warnings.warn(f"Turning duplicate ID {ID} into unique ID")
+        modifier = 0
+        new_ID = ID
+        while new_ID in self._names:
+            modifier += 1
+            new_ID = f"{ID}_{modifier}"
+        return new_ID
+
+    def _check_element(self, element: Any) -> None:
+        if not isinstance(element, OntologyTerm):
+            raise TypeError(f"Can only add OntologyTerm objects, not {type(element).__name__}")
 
     @classmethod
     def from_obo(cls, filename: str = None, string: str = None, skip_obsolete=True) -> "Ontology":
@@ -122,17 +175,14 @@ class Ontology(DirectedAcyclicGraph):
             for alt_id in alt_ids:
                 other_ids = [other_id for other_id in alt_ids if other_id != alt_id]
                 term = OntologyTerm(
-                    ID=alt_id,
+                    ID=ontology._unique_ID(alt_id),
                     parents=list(parents),
-                    container=ontology,
                     attributes={**attributes, **({"alt_id": other_ids} if other_ids else {})},
                 )
                 term._attributes.update({name: list(values) for name, values in relations.items()})
-                ontology[alt_id] = term
+                ontology._insert(term)
 
-        for ontology_term in ontology:
-            for parent_id in ontology_term._parents:
-                parent_term = ontology[parent_id]
-                parent_term._children.append(ontology_term.ID)
-
+        problems = FileProblems()
+        ontology._link_all(problems)
+        problems.warn()
         return ontology

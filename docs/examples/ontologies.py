@@ -45,7 +45,8 @@ mrna["name"], mrna["def"]
 len(mrna.children)
 
 # %% [markdown]
-# Both return a new {class}`~picea.Ontology`, so they can be filtered and grouped.
+# Both return a selection: an {class}`~picea.Ontology` with some of the terms of `so`, which can be filtered and
+# grouped. Terms are renamed through the ontology, with `so.rename(old, new)`.
 
 # %%
 coding_rnas = mrna.children.filter(lambda term: "coding" in term.name[0])

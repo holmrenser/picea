@@ -305,7 +305,7 @@ class AlphabetTests(TestCase):
 class FrozenSequenceTests(TestCase):
     def setUp(self):
         self.annotation = SequenceAnnotation()
-        self.annotation.add(SequenceInterval(ID="x", seqid="a", start=1, end=4, container=self.annotation))
+        self.annotation.add(SequenceInterval(feature_id="x", seqid="a", start=1, end=4))
 
     def test_frozen(self):
         for attribute in ("header", "sequence", "alphabet", "annotation"):
