@@ -50,31 +50,84 @@ annotation = SequenceAnnotation.from_gff(filename="data/genemodel.gff3")
 len(annotation)
 
 # %% [markdown]
-# Intervals are accessed by ID, and can be grouped or filtered with any function of an interval.
+# Every interval has a `feature_id`: the GFF3 `ID` of its line, or `None`. `annotation["x"]` returns the one interval
+# named `x`. Intervals can be selected by their columns, or grouped and filtered with any function of an interval.
+
+# %%
+annotation["gene:MtrunA17Chr1g0184451"]
+
+# %%
+[interval.feature_id for interval in annotation.select(interval_type="exon", seqid="MtrunA17Chr1")][:3]
 
 # %%
 by_type = annotation.groupby(lambda interval: interval.interval_type)
 {interval_type: len(intervals) for interval_type, intervals in by_type.items()}
 
 # %%
-long_exons = annotation.filter(lambda interval: interval.interval_type == "exon" and interval.end - interval.start > 500)
-[(exon.ID, exon.end - exon.start) for exon in long_exons]
+long_exons = annotation.filter(
+    lambda interval: interval.interval_type == "exon" and interval.end - interval.start > 500
+)
+[(exon.feature_id, exon.end - exon.start) for exon in long_exons]
 
 # %% [markdown]
-# `children` and `parents` are **transitive**: they contain all descendants and all ancestors of an interval. They
-# return a new {class}`~picea.SequenceAnnotation`, so `groupby` and `filter` work on them as well.
+# `children` and `parents` are **transitive**: they contain all descendants and all ancestors of an interval.
+#
+# `select`, `filter`, `groupby`, `children` and `parents` return *selections*: annotations that hold some of the
+# intervals of the annotation they come from. The intervals are the same objects, and selections can be selected,
+# filtered and grouped again.
 
 # %%
 gene = annotation["gene:MtrunA17Chr1g0184451"]
 for child in gene.children:
-    print(f"{child.interval_type:16}{child.start:>10}{child.end:>10}  {child.ID}")
+    print(f"{child.interval_type:16}{child.start:>10}{child.end:>10}  {child.feature_id}")
 
 # %%
 cds = by_type["CDS"].elements[0]
-[(parent.interval_type, parent.ID) for parent in cds.parents]
+[(parent.interval_type, parent.feature_id) for parent in cds.parents]
 
 # %%
 gene.children.groupby(lambda interval: interval.interval_type)["exon"].elements
+
+# %% [markdown]
+# ## Features with several lines
+#
+# In GFF3, the lines of a feature such as a CDS that spans several exons share their `ID`. Each line is an interval,
+# and they share their `feature_id`. `annotation["cds1"]` raises, because it is not one interval: use `select`.
+# A child is linked to every line of its parent.
+
+# %%
+gff = (
+    "ctg1\t.\tmRNA\t1\t90\t.\t+\t.\tID=mRNA1\n"
+    "ctg1\t.\tCDS\t1\t30\t.\t+\t0\tID=cds1;Parent=mRNA1\n"
+    "ctg1\t.\tCDS\t61\t90\t.\t+\t0\tID=cds1;Parent=mRNA1\n"
+    "ctg1\t.\tpolypeptide\t1\t90\t.\t+\t.\tDerives_from=cds1\n"
+)
+small = SequenceAnnotation.from_gff(string=gff)
+[(cds.start, cds.end) for cds in small.select(feature_id="cds1")]
+
+# %% [markdown]
+# ## Editing
+#
+# Attributes are edited on the interval. Names and links are part of the annotation, and are edited through it:
+# `rename` renames all lines of a feature and updates the `Parent` attributes of its children, `set_feature_id` names a
+# single line, and `add` and `pop` add and remove intervals. Every edit is checked, and changes nothing if it fails.
+# `copy` makes an independent copy to edit.
+
+# %%
+edited = small.copy()
+edited.rename("cds1", "protein1")
+(polypeptide,) = edited.select(interval_type="polypeptide")
+edited.set_feature_id(polypeptide, "polypeptide1")
+edited.add(
+    SequenceInterval(feature_id="utr1", seqid="ctg1", interval_type="five_prime_UTR", start=91, end=99, parents="mRNA1")
+)
+print(edited.to_gff())
+
+# %%
+try:
+    edited.pop("mRNA1")
+except ValueError as error:
+    print(error)
 
 # %% [markdown]
 # ## Output
@@ -97,4 +150,4 @@ print("\n".join(gtf.split("\n")[:3]))
 
 # %%
 from_gtf = SequenceAnnotation.from_gtf(string=gtf)
-[(interval.interval_type, interval.ID) for interval in from_gtf["gene:MtrunA17Chr1g0184451"].children][:4]
+[(interval.interval_type, interval.feature_id) for interval in from_gtf["gene:MtrunA17Chr1g0184451"].children][:4]

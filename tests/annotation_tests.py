@@ -162,7 +162,9 @@ class AnnotationBugfixTests(TestCase):
     def test_gtf_creates_genes_and_transcripts(self):
         ann = SequenceAnnotation.from_gtf(string=self.gtf)
         groups = ann.groupby(lambda interval: interval.interval_type)
-        self.assertEqual({key: len(value) for key, value in groups.items()}, {"gene": 1, "mRNA": 2, "exon": 3, "CDS": 1})
+        self.assertEqual(
+            {key: len(value) for key, value in groups.items()}, {"gene": 1, "mRNA": 2, "exon": 3, "CDS": 1}
+        )
         gene = ann["g1"]
         self.assertEqual((gene.start, gene.end), (50, 400))
         self.assertEqual((ann["t1"].start, ann["t1"].end), (100, 400))
@@ -175,12 +177,14 @@ class AnnotationBugfixTests(TestCase):
         self.assertEqual(len(ann), 4)
         self.assertEqual(ann["g1"]["gene_name"], ["G1"])
         self.assertEqual(ann["t1"].interval_type, "mRNA")
-        self.assertEqual([child.ID for child in ann["t1"].children], ["t1.exon_0", "t1.exon_1"])
+        self.assertEqual([child.feature_id for child in ann["t1"].children], ["t1.exon_0", "t1.exon_1"])
 
     def test_gtf_round_trip(self):
         ann = SequenceAnnotation.from_gtf(string=self.gtf)
         ann2 = SequenceAnnotation.from_gtf(string=ann.to_gtf())
-        self.assertEqual(sorted(interval.ID for interval in ann), sorted(interval.ID for interval in ann2))
+        self.assertEqual(
+            sorted(interval.feature_id for interval in ann), sorted(interval.feature_id for interval in ann2)
+        )
         self.assertEqual(ann2.to_gtf(), ann.to_gtf())
 
     def test_gtf_from_gff(self):
@@ -203,15 +207,15 @@ class AnnotationBugfixTests(TestCase):
         ann = SequenceAnnotation.from_gff(string=self.gff3)
         gene_dict = ann["g1"].to_dict(include_children=True)
         self.assertEqual([child["ID"] for child in gene_dict["children"]], ["t1", "e1", "e2"])
-        ann2 = SequenceAnnotation.from_json(string=f'[{ann["g1"].to_json(include_children=True)}]')
+        ann2 = SequenceAnnotation.from_json(string=f"[{ann['g1'].to_json(include_children=True)}]")
         self.assertEqual(len(ann2["g1"].children), 3)
 
     def test_rename_interval(self):
         ann = SequenceAnnotation.from_gff(string=self.gff3)
-        ann["t1"].ID = "transcript1"
+        ann.rename("t1", "transcript1")
         self.assertNotIn("t1", ann)
         self.assertEqual(ann["e1"].parent, ["transcript1"])
-        self.assertEqual([child.ID for child in ann["g1"].children], ["transcript1", "e1", "e2"])
+        self.assertEqual([child.feature_id for child in ann["g1"].children], ["transcript1", "e1", "e2"])
 
     def test_gtf_line_without_gene_id(self):
         gff3 = self.gff3 + "ctg1\t.\trepeat_region\t500\t600\t.\t+\t.\tID=r1\n"

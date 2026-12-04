@@ -9,7 +9,7 @@ COLUMNS = ("seqid", "source", "interval_type", "start", "end", "score", "strand"
 
 
 def gff_line(attributes, start=1):
-    return f"c\tx\tgene\t{start}\t9\t.\t+\t.\t{attributes}"
+    return f"c\tx\tgene\t{start}\t{start + 8}\t.\t+\t.\t{attributes}"
 
 
 def interval(attributes):
@@ -122,12 +122,12 @@ class IntervalAttributeTests(TestCase):
         self.assertEqual(iv.start, 3)
 
     def test_constructor(self):
-        iv = SequenceInterval(ID="g", attributes={"Name": "N", "start": ["5"]}, start=1)
+        iv = SequenceInterval(feature_id="g", attributes={"Name": "N", "start": ["5"]}, start=1)
         self.assertEqual((iv.name, iv.start, iv.attributes["start"]), (["N"], 1, ["5"]))
         with self.assertRaises(TypeError):
-            SequenceInterval(ID="g", geneID="x")
+            SequenceInterval(feature_id="g", geneID="x")
         with self.assertRaises(KeyError):
-            SequenceInterval(ID="g", attributes={"Parent": ["x"]})
+            SequenceInterval(feature_id="g", attributes={"Parent": ["x"]})
         self.assertEqual(dict(SequenceInterval().attributes), {})
 
     def test_deepcopy(self):
@@ -203,7 +203,7 @@ class TermAttributeTests(TestCase):
     def test_assignment(self):
         self.term["def"] = "new"
         self.assertEqual(self.term["def"], ["new"])
-        self.assertEqual(self.ontology._elements["A:9"]["def"], ['"a def"'])
+        self.assertEqual(self.ontology["A:9"]["def"], ['"a def"'])
         self.term["start"] = "x"
         for name in ("id", "is_a", "relationship"):
             with self.assertRaises(KeyError):

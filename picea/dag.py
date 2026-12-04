@@ -1,10 +1,8 @@
 """Direct Acyclic Graphs"""
 
-from collections import defaultdict
 from collections.abc import Mapping, MutableMapping
-from copy import deepcopy
-from typing import Any, Callable, DefaultDict, Dict, Hashable, Iterable, Iterator, List, Optional, Tuple, Union
-from warnings import warn
+from copy import copy, deepcopy
+from typing import Any, Callable, Dict, Hashable, Iterable, Iterator, List, Optional, Tuple, Union
 
 
 class Attributes(MutableMapping):
@@ -94,16 +92,15 @@ def attribute_shortcut(name: str) -> property:
 
 
 class DAGElement:
-    """Element in a :class:`DirectedAcyclicGraph`, intended to be used as base class. Elements refer to their
-    parents and children by ID, and keep a reference to the graph (container) they belong to.
+    """Element in a :class:`DirectedAcyclicGraph`, intended to be used as base class.
+
+    An element declares its parents by name. Once it is added to a graph, it is linked to every element with that
+    name, and it belongs to that graph. Names and links are changed through the graph, not on the element.
 
     Elements have attributes, see :class:`Attributes`. ``element[name]`` is shorthand for ``element.attributes[name]``.
 
     Args:
-        ID (str): Unique identifier
-        container (DirectedAcyclicGraph): Graph the element belongs to
-        children (List[str], optional): IDs of child elements
-        parents (List[str], optional): IDs of parent elements
+        parents (Union[str, List[str]], optional): Names of parent elements
         attributes (Mapping[str, Any], optional): Attribute names and values
     """
 
@@ -114,27 +111,47 @@ class DAGElement:
 
     def __init__(
         self,
-        ID: str,
-        container: "DirectedAcyclicGraph",
-        children: List[str] = None,
-        parents: List[str] = None,
+        parents: Optional[Union[str, List[str]]] = None,
         attributes: Optional[Mapping[str, Any]] = None,
     ):
-        self._ID = ID
-        self._original_ID = ID
-        self._container = container
-        if children is None:
-            children = []
-        self._children = children
         if parents is None:
             parents = []
-        self._parents = parents
+        elif isinstance(parents, str):
+            parents = [parents]
+        if not all(isinstance(parent, str) and parent for parent in parents):
+            raise TypeError("Parents must be given by name, as non-empty strings")
+        # names of the parents, as declared: the graph links them by name, and they are written to files
+        self._parents: List[str] = list(parents)
+        # line in the file the element was read from, to describe problems
+        self._line_number: Optional[int] = None
+        # graph state, set when the element is added to a graph. Keys are private, and never change.
+        self._key: Optional[int] = None
+        self._container: Optional["DirectedAcyclicGraph"] = None
+        self._parent_keys: List[int] = []
+        self._child_keys: List[int] = []
         self._attributes: Dict[str, List[Any]] = dict()
         self.attributes.update(attributes or {})
 
+    @property
+    def _name(self) -> Optional[str]:
+        """Name of the element: what children use to refer to it, and what the graph looks it up by"""
+        raise NotImplementedError
+
+    def _set_name(self, name: Optional[str]) -> None:
+        raise NotImplementedError
+
+    def _parent_renamed(self, old: str, new: str) -> None:
+        """Replace the name of a parent"""
+        parents = [new if parent == old else parent for parent in self._parents]
+        self._parents = list(dict.fromkeys(parents))
+
     def __repr__(self):
         classname = type(self).__name__
-        return f"<{classname} ID={self.ID} at {hex(id(self))}>"
+        return f"<{classname} {self._name} at {hex(id(self))}>"
+
+    def _describe(self) -> str:
+        """Short description, for error messages"""
+        return str(self._name)
 
     def _graph_attributes(self) -> Dict[str, List[str]]:
         """Read-only attributes that follow from the graph"""
@@ -166,7 +183,7 @@ class DAGElement:
     def __getattr__(self, name: str) -> Any:
         # only called if there is no such Python attribute
         message = f"{type(self).__name__} has no attribute '{name}'"
-        if not name.startswith("_") and name in self._attributes:
+        if not name.startswith("_") and name in self.__dict__.get("_attributes", ()):
             message += f', use ["{name}"]'
         raise AttributeError(message)
 
@@ -178,180 +195,400 @@ class DAGElement:
         super().__setattr__(name, value)
 
     def __deepcopy__(self, memo):
-        """
-        Deep copy of a DAG element, container (DAG) is explicitly not copied
-        User has to reassign copied DAG element to original DAG if desired
-        """
-        new_element = self.__class__(ID=self.ID, container=self._container.__class__())
+        """Copy that belongs to no graph: it keeps its name, attributes, and the names of its parents"""
+        new_element = self.__class__.__new__(self.__class__)
         for key, value in vars(self).items():
-            # _container is strictly a reference, do not deepcopy
-            if key != "_container":
-                new_element.__dict__[key] = deepcopy(value)
+            if key not in ("_container", "_key", "_parent_keys", "_child_keys"):
+                new_element.__dict__[key] = deepcopy(value, memo)
+        new_element.__dict__.update(_container=None, _key=None, _parent_keys=[], _child_keys=[])
         return new_element
 
-    @property
-    def ID(self):
-        """Unique identifier of the element. Setting a new ID also updates the references of parent and child
-        elements, and the key of the element in its container.
-        """
-        return self._ID
-
-    @ID.setter
-    def ID(self, value):
-        old_ID = self._ID
-        if not self._original_ID:
-            self._original_ID = old_ID
-        self._ID = value
+    def _graph(self) -> "DirectedAcyclicGraph":
         if self._container is None:
-            return
-        for child_ID in self._children:
-            child = self._container[child_ID]
-            child._parents = [value if parent_ID == old_ID else parent_ID for parent_ID in child._parents]
-        for parent_ID in self._parents:
-            parent = self._container[parent_ID]
-            parent._children = [value if child_ID == old_ID else child_ID for child_ID in parent._children]
-        self._container[value] = self._container.pop(old_ID)
+            raise ValueError(f"{self._describe()} does not belong to a graph")
+        return self._container
 
     @property
     def parents(self) -> "DirectedAcyclicGraph":
-        """All ancestors of this element (parents, their parents, etc.), as a new graph of the same type as the
-        container
-        """
-        graph = self._container.__class__()
-        for element in self._traverse(direction="parents"):
-            if element == self:
-                continue
-            graph[element.ID] = element
-        return graph
+        """All ancestors of this element (parents, their parents, etc.), as a selection of the graph"""
+        graph = self._graph()
+        return graph._select(graph._traverse(self._parent_keys, "_parent_keys"))
 
     @property
     def children(self) -> "DirectedAcyclicGraph":
-        """All descendants of this element (children, their children, etc.), as a new graph of the same type as the
-        container
-        """
-        graph = self._container.__class__()
-        for element in self._traverse(direction="children"):
-            if element == self:
-                continue
-            graph[element.ID] = element
-        return graph
-
-    def _traverse(
-        self,
-        direction: str = "children",
-        visited: Optional[set] = None,
-    ) -> Iterable["DAGElement"]:
-        if visited is None:
-            visited = set()
-        if self not in visited:
-            yield self
-            visited.add(self)
-        if not getattr(self, f"_{direction}"):
-            return
-        for next_ID in getattr(self, f"_{direction}"):
-            next_element = self._container[next_ID]
-            yield from next_element._traverse(direction=direction, visited=visited)
+        """All descendants of this element (children, their children, etc.), as a selection of the graph"""
+        graph = self._graph()
+        return graph._select(graph._traverse(self._child_keys, "_child_keys"))
 
 
 class DirectedAcyclicGraph:
-    """Base class for directed acyclic graphs: a collection of :class:`DAGElement` objects stored by ID.
+    """Base class for directed acyclic graphs of :class:`DAGElement` objects.
 
-    Elements with duplicate IDs are renamed (``ID_1``, ``ID_2``, ...) with a warning.
+    Elements are looked up by name: ``graph["x"]`` returns the one element named ``x``, and raises if there is none
+    or several. Elements are kept in the order they were added.
+
+    ``filter``, ``groupby`` and the ``children`` and ``parents`` of elements return *selections*: graphs of the same
+    class that hold some of the elements of this graph. Their elements are the same objects. Edits of names and links
+    through a selection change the graph that owns the elements; adding and removing elements is only possible on
+    that graph. A selection keeps the elements it was created with: it does not gain elements added later, and
+    looking up an element that has since been removed raises.
     """
 
+    # state of subclasses that is copied by copy()
+    _copied_state: Tuple[str, ...] = ()
+
     def __init__(self) -> None:
-        self._elements: Dict[Hashable, DAGElement] = dict()
+        self._owner = self
+        # selections only: the selected elements by key
+        self._members: Optional[Dict[int, DAGElement]] = None
+        self._elements: Dict[int, DAGElement] = dict()
+        # names to keys of the elements with that name
+        self._names: Dict[str, List[int]] = dict()
+        # names to keys of the elements that declare a parent with that name
+        self._declared: Dict[str, List[int]] = dict()
+        self._next_key = 0
+
+    # Selections
+
+    @property
+    def _is_selection(self) -> bool:
+        return self._owner is not self
+
+    def _select(self, elements: Iterable[DAGElement]) -> "DirectedAcyclicGraph":
+        """Selection of elements of the owning graph"""
+        selection = copy(self._owner)
+        selection._members = {element._key: element for element in elements}
+        return selection
+
+    def _check_owner(self, action: str) -> None:
+        if self._is_selection:
+            raise TypeError(f"Can not {action} a selection, use the graph it was selected from")
+
+    # Lookup
 
     def __len__(self) -> int:
+        if self._is_selection:
+            return sum(1 for _ in self)
         return len(self._elements)
 
-    def __getitem__(self, ID: Hashable) -> DAGElement:
-        return self._elements[ID]
+    def __iter__(self) -> Iterator[DAGElement]:
+        if self._is_selection:
+            elements = self._owner._elements
+            return (element for key, element in self._members.items() if key in elements)
+        return iter(list(self._elements.values()))
 
-    def __setitem__(self, ID: Hashable, element: DAGElement) -> None:
-        if ID in self._elements:
-            warn(f"Turning duplicate ID {ID} into unique ID")
-            element._original_ID = ID
-            modifier = 0
-            new_ID = ID
-            while new_ID in self._elements:
-                modifier += 1
-                new_ID = f"{ID}_{modifier}"
-            ID = new_ID
-            element._ID = ID
-        self._elements[ID] = element
+    def _find(self, name: str) -> List[DAGElement]:
+        """Elements with this name"""
+        owner = self._owner
+        elements = [owner._elements[key] for key in owner._names.get(name, ())]
+        if self._is_selection:
+            elements = [element for element in elements if element._key in self._members]
+        return elements
 
-    def __contains__(self, ID):
-        return ID in self._elements
+    def __getitem__(self, name: str) -> DAGElement:
+        elements = self._find(name)
+        if not elements:
+            if self._is_selection and any(
+                key not in self._owner._elements and element._name == name for key, element in self._members.items()
+            ):
+                raise KeyError(f"{name} was removed from the graph this selection was made from")
+            raise KeyError(name)
+        if len(elements) > 1:
+            raise ValueError(f'"{name}" names {len(elements)} elements, use select to get all of them')
+        return elements[0]
 
-    def __iter__(self) -> Iterable[DAGElement]:
-        try:
-            yield from self._elements.values()
-        except StopIteration:
-            return
+    def __contains__(self, item: Any) -> bool:
+        if isinstance(item, DAGElement):
+            return self._contains_element(item)
+        if isinstance(item, str):
+            return bool(self._find(item))
+        return False
+
+    def _contains_element(self, element: DAGElement) -> bool:
+        owner = self._owner
+        if element._container is not owner or owner._elements.get(element._key) is not element:
+            return False
+        return not self._is_selection or element._key in self._members
+
+    def _resolve(self, item: Union[str, DAGElement]) -> DAGElement:
+        """The one element given by object or name, in the owning graph"""
+        if isinstance(item, DAGElement):
+            if not self._owner._contains_element(item):
+                raise KeyError(f"{item._describe()} is not in this graph")
+            return item
+        if isinstance(item, str):
+            return self._owner[item]
+        raise TypeError(f"Elements are given by object or name, not {type(item).__name__}")
 
     @property
     def elements(self) -> List[DAGElement]:
         """List of all elements"""
         return list(self)
 
-    def add(self, element: DAGElement) -> None:
-        """Add an element, stored by its ID
+    def _traverse(self, keys: Iterable[int], direction: str) -> List[DAGElement]:
+        """Elements reachable from keys, depth first, each once"""
+        elements = self._owner._elements
+        found: Dict[int, DAGElement] = dict()
+        stack = list(reversed(list(keys)))
+        while stack:
+            key = stack.pop()
+            if key in found:
+                continue
+            element = elements[key]
+            found[key] = element
+            stack.extend(reversed(getattr(element, direction)))
+        return list(found.values())
+
+    def _descendant_keys(self, keys: Iterable[int]) -> set:
+        return {element._key for element in self._traverse(keys, "_child_keys")}
+
+    def groupby(self, group_func: Callable[[DAGElement], Hashable]) -> Dict[Hashable, "DirectedAcyclicGraph"]:
+        """Group elements by the result of ``group_func``
 
         Args:
-            element (DAGElement): Element to add
-        """
-        self[element.ID] = element
-
-    def pop(self, ID: Hashable) -> DAGElement:
-        """Remove an element and return it
-
-        Args:
-            ID (Hashable): ID of the element to remove
+            group_func (Callable[[DAGElement], Hashable]): Called with every element, returns its group
 
         Returns:
-            DAGElement: The removed element
-
-        Raises:
-            KeyError: If there is no element with this ID
+            Dict[Hashable, DirectedAcyclicGraph]: A selection for every group
         """
-        return self._elements.pop(ID)
-
-    def groupby(self, group_func: Callable[[DAGElement], Hashable]) -> DefaultDict[Hashable, "DirectedAcyclicGraph"]:
-        """
-        Group elements in the current collection by calling 'group_func' and using \
-        the results as a dictionary key
-
-        Args:
-            group_func: Callable[[DagElement], Hashable] receives as input an element \
-                of the current collection and should return something that can be used \
-                as a dictionary key (i.e. it should be hashable)
-
-        Returns:
-            Dictionary with keys for groups and values individual DirectedAcyclicGraph \
-                subclasses
-        """
-        grouped = defaultdict(self.__class__)
+        grouped: Dict[Hashable, List[DAGElement]] = dict()
         for element in self:
-            grouped[group_func(element)][element.ID] = element
-            # element._container = self
-        return grouped
+            grouped.setdefault(group_func(element), []).append(element)
+        return {group: self._select(elements) for group, elements in grouped.items()}
 
     def filter(self, filter_func: Callable[[DAGElement], bool]) -> "DirectedAcyclicGraph":
-        """
-        Filter elements in the current collection based on the output of filter_func
+        """Select the elements for which ``filter_func`` returns ``True``
 
         Args:
-            filter_func: Callable[[DagElement], bool] receives as input an element \
-                of the current collection and returns a boolean indicating whether the \
-                element should be kept (i.e. an element with a 'True' return value will\
-                be kept)
+            filter_func (Callable[[DAGElement], bool]): Called with every element
 
         Returns:
-            DirectedAcyclicGraph subclass with unwanted elements removed
+            DirectedAcyclicGraph: Selection
         """
-        result = self.__class__()
-        for element in self:
-            if filter_func(element):
-                result[element.ID] = element
-        return result
+        return self._select(element for element in self if filter_func(element))
+
+    def copy(self) -> "DirectedAcyclicGraph":
+        """Copy of the graph and all its elements. Selections can not be copied.
+
+        Returns:
+            DirectedAcyclicGraph: New graph
+        """
+        self._check_owner("copy")
+        new = copy(self)
+        new._owner = new
+        for name in self._copied_state:
+            setattr(new, name, deepcopy(getattr(self, name)))
+        new._names = {name: list(keys) for name, keys in self._names.items()}
+        new._declared = {name: list(keys) for name, keys in self._declared.items()}
+        new._elements = dict()
+        for key, element in self._elements.items():
+            new_element = deepcopy(element)
+            new_element.__dict__.update(
+                _key=key,
+                _container=new,
+                _parent_keys=list(element._parent_keys),
+                _child_keys=list(element._child_keys),
+            )
+            new._elements[key] = new_element
+        return new
+
+    # Building
+
+    def _insert(self, element: DAGElement) -> None:
+        """Store an element without linking it"""
+        key = self._next_key
+        self._next_key += 1
+        element._key = key
+        element._container = self
+        self._elements[key] = element
+        if element._name is not None:
+            self._names.setdefault(element._name, []).append(key)
+        for parent in dict.fromkeys(element._parents):
+            self._declared.setdefault(parent, []).append(key)
+
+    def _link_all(self, problems) -> None:
+        """Link all elements to their parents, as read from a file. Unknown parents and links that would close a
+        cycle are not linked."""
+        for element in self._elements.values():
+            for parent in element._parents:
+                parent_keys = self._names.get(parent)
+                if not parent_keys:
+                    problems.add(f"Unknown {self._parent_label}, not linked", element._line_number)
+                    continue
+                descendants = self._descendant_keys([element._key])
+                for parent_key in parent_keys:
+                    if parent_key in descendants:
+                        problems.add(f"{self._parent_label} closing a cycle, not linked", element._line_number)
+                        continue
+                    self._link(parent_key, element._key)
+
+    _parent_label = "parent"
+
+    def _link(self, parent_key: int, child_key: int) -> None:
+        self._elements[child_key]._parent_keys.append(parent_key)
+        self._elements[parent_key]._child_keys.append(child_key)
+
+    def _check_cycle(self, parent_keys: Iterable[int], child_keys: Iterable[int]) -> None:
+        """Raise if linking children to parents would close a cycle"""
+        child_keys = list(child_keys)
+        if child_keys and set(parent_keys) & self._descendant_keys(child_keys):
+            raise ValueError("The links would create a cycle")
+
+    # Edits
+
+    def _check_element(self, element: Any) -> None:
+        if not isinstance(element, DAGElement):
+            raise TypeError(f"Can only add DAGElement objects, not {type(element).__name__}")
+
+    def _check_new_line(self, element: DAGElement, same_name: List[DAGElement]) -> None:
+        """Raise if an element can not be added next to elements with the same name"""
+        if same_name:
+            raise ValueError(f"{element._name} is taken")
+
+    def add(self, element: DAGElement) -> None:
+        """Add an element, and link it to the elements it names as parents, and to the elements that name it as their
+        parent
+
+        Args:
+            element (DAGElement): New element, that does not belong to a graph
+
+        Raises:
+            TypeError: If the element is of the wrong type, or this is a selection
+            ValueError: If the element belongs to a graph, if its name is taken, or if a link would close a cycle
+            KeyError: If a parent does not exist
+        """
+        self._check_owner("add to")
+        self._check_element(element)
+        if element._container is not None:
+            raise ValueError(f"{element._describe()} already belongs to a graph, add a copy (copy.deepcopy)")
+        name = element._name
+        same_name = self._find(name) if name is not None else []
+        self._check_new_line(element, same_name)
+        parent_keys = []
+        for parent in element._parents:
+            keys = self._names.get(parent)
+            if not keys:
+                raise KeyError(f"Parent {parent} does not exist")
+            parent_keys.extend(keys)
+        child_keys = list(self._declared.get(name, ())) if name is not None else []
+        self._check_cycle(parent_keys, child_keys)
+        self._insert(element)
+        for parent_key in parent_keys:
+            self._link(parent_key, element._key)
+        for child_key in child_keys:
+            self._link(element._key, child_key)
+
+    def pop(self, item: Union[str, DAGElement]) -> DAGElement:
+        """Remove an element and return it. Its children lose their link to it, and the name of the element from
+        their parents, unless another element has that name.
+
+        Args:
+            item (Union[str, DAGElement]): Element, or its name
+
+        Returns:
+            DAGElement: The removed element, which keeps the names of its parents
+
+        Raises:
+            KeyError: If the element is not in the graph
+            ValueError: If several elements have the name, or if a child would lose its only parent
+            TypeError: If this is a selection
+        """
+        self._check_owner("remove from")
+        element = self._resolve(item)
+        key, name = element._key, element._name
+        children = [self._elements[child_key] for child_key in element._child_keys]
+        orphans = [child for child in children if set(child._parent_keys) == {key}]
+        if orphans:
+            raise ValueError(
+                f"Would leave elements without parent: {', '.join(child._describe() for child in orphans)}"
+            )
+        other_keys = [other for other in self._names.get(name, ()) if other != key] if name is not None else []
+        for child in children:
+            child._parent_keys = [parent_key for parent_key in child._parent_keys if parent_key != key]
+            if not set(other_keys) & set(child._parent_keys):
+                child._parents = [parent for parent in child._parents if parent != name]
+                self._remove_key(self._declared, name, child._key)
+        for parent_key in set(element._parent_keys):
+            parent = self._elements[parent_key]
+            parent._child_keys = [child_key for child_key in parent._child_keys if child_key != key]
+        if name is not None:
+            self._remove_key(self._names, name, key)
+        for parent in dict.fromkeys(element._parents):
+            self._remove_key(self._declared, parent, key)
+        del self._elements[key]
+        element.__dict__.update(_container=None, _key=None, _parent_keys=[], _child_keys=[])
+        return element
+
+    @staticmethod
+    def _remove_key(index: Dict[str, List[int]], name: str, key: int) -> None:
+        keys = index[name]
+        keys.remove(key)
+        if not keys:
+            del index[name]
+
+    def _check_name(self, name: Any) -> None:
+        if not isinstance(name, str):
+            raise TypeError(f"Names must be str, not {type(name).__name__}")
+        if not name:
+            raise ValueError("Names can not be empty")
+        if name in self._names:
+            raise ValueError(f"{name} is taken")
+
+    def _check_rename(self, name: str, elements: List[DAGElement]) -> None:
+        pass
+
+    def rename(self, old: str, new: str) -> None:
+        """Rename an element, or all elements with a name, and update the elements that name it as parent
+
+        Args:
+            old (str): Current name
+            new (str): New name, which must not be taken
+
+        Raises:
+            KeyError: If no element has the name ``old``
+            ValueError: If ``new`` is taken or empty
+            TypeError: If ``new`` is not a string
+        """
+        owner = self._owner
+        owner._check_name(new)
+        elements = owner._find(old)
+        if not elements:
+            raise KeyError(old)
+        owner._check_rename(old, elements)
+        owner._change_name(elements, new)
+
+    def _change_name(self, elements: List[DAGElement], new: Optional[str]) -> None:
+        """Rename elements that share a name, after validating the change. Elements that declare ``new`` as parent
+        are linked to them."""
+        old = elements[0]._name
+        keys = {element._key for element in elements}
+        children = list({key: self._elements[key] for element in elements for key in element._child_keys}.values())
+        if new is None and children:
+            raise ValueError(f"{elements[0]._describe()} has children, and a parent must have a name")
+        linked = {child._key for child in children}
+        waiting = [key for key in self._declared.get(new, ()) if key not in linked] if new is not None else []
+        self._check_cycle(keys, waiting)
+
+        for element in elements:
+            if old is not None:
+                self._remove_key(self._names, old, element._key)
+            element._set_name(new)
+            if new is not None:
+                self._names.setdefault(new, []).append(element._key)
+        remaining = set(self._names.get(old, ())) if old is not None else set()
+        for child in children:
+            if remaining & set(child._parent_keys):
+                # still linked to other elements with the old name
+                position = child._parents.index(old) + 1
+                if new not in child._parents:
+                    child._parents.insert(position, new)
+                    self._declared.setdefault(new, []).append(child._key)
+            else:
+                had_new = new in child._parents
+                child._parent_renamed(old, new)
+                self._remove_key(self._declared, old, child._key)
+                if not had_new:
+                    self._declared.setdefault(new, []).append(child._key)
+        for child_key in waiting:
+            for key in keys:
+                self._link(key, child_key)
