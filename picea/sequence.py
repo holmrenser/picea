@@ -6,7 +6,8 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from itertools import chain
 from subprocess import PIPE, Popen
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple, TypeVar, Union
+from types import MappingProxyType
+from typing import Any, Callable, Dict, FrozenSet, Iterable, List, Mapping, Optional, Set, Tuple, TypeVar, Union
 from urllib.parse import unquote
 from warnings import warn
 
@@ -25,6 +26,10 @@ GFF3_ENCODE_PATTERN = re.compile(r"[%;=&,\x00-\x1f\x7f]")
 
 # A single GTF attribute: key, followed by a quoted value (that can contain ';') or an unquoted value
 GTF_ATTRIBUTE_PATTERN = re.compile(r'\s*([^\s;"]+)\s+("[^"]*"|[^;"]*?)\s*(?:;|$)')
+# a GTF attribute value that can be written without quotes
+GTF_UNQUOTED_VALUE = re.compile(r'[^\s";]+')
+# GTF types whose transcript_id is their feature_id
+GTF_TRANSCRIPT_TYPES = ("transcript", "mRNA")
 
 # Watson-crick pairs, including IUPAC ambiguity codes
 COMPLEMENT = dict(
@@ -415,6 +420,61 @@ def parse_gtf_attribute_string(gtf_attribute_string: str) -> Dict[str, List[str]
     return attributes
 
 
+def parse_gtf_attribute_items(gtf_attribute_string: str) -> List[Tuple[str, str, bool]]:
+    """Parse a GTF column 9 string into its items, in order
+
+    Examples:
+        >>> parse_gtf_attribute_items('gene_id "g1"; level 2;')
+        [('gene_id', 'g1', True), ('level', '2', False)]
+
+    Args:
+        gtf_attribute_string (str): GTF attribute string
+
+    Returns:
+        List[Tuple[str, str, bool]]: Name, value, and whether the value was quoted
+
+    Raises:
+        ValueError: If the attribute string can not be parsed
+    """
+    items = []
+    string = gtf_attribute_string.strip()
+    if string == ".":
+        return items
+    position = 0
+    while position < len(string):
+        match = GTF_ATTRIBUTE_PATTERN.match(string, position)
+        if not match:
+            raise ValueError(f"Error parsing GTF attribute string at position {position}: {gtf_attribute_string}")
+        key, value = match.groups()
+        quoted = value.startswith('"')
+        items.append((key, value[1:-1] if quoted else value, quoted))
+        position = match.end()
+    return items
+
+
+def format_gtf_attribute_items(items: Iterable[Tuple[str, Iterable[Any]]], unquoted: Iterable[str] = ()) -> str:
+    """Format attributes as a GTF column 9 string: ``key "value";`` separated by one space
+
+    Args:
+        items (Iterable[Tuple[str, Iterable[Any]]]): Attribute names and values. Several values are written as
+            repeated keys.
+        unquoted (Iterable[str]): Names of attributes whose values are written without quotes, where possible
+
+    Returns:
+        str: GTF attribute string
+    """
+    unquoted = set(unquoted)
+    parts = []
+    for name, values in items:
+        for value in values:
+            value = str(value)
+            if name in unquoted and GTF_UNQUOTED_VALUE.fullmatch(value):
+                parts.append(f"{name} {value};")
+            else:
+                parts.append(f'{name} "{value}";')
+    return " ".join(parts) if parts else "."
+
+
 class FileProblems:
     """Collects problems in a file, to warn once per kind of problem"""
 
@@ -545,6 +605,34 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         if not isinstance(element, SequenceInterval):
             raise TypeError(f"Can only add SequenceInterval objects, not {type(element).__name__}")
 
+    def _may_link(self, parent: "SequenceInterval", child: "SequenceInterval", name: str) -> bool:
+        # lines read from GTF (or nested in json) name a parent of a given type: a gene and a transcript can share an ID
+        types = child._parent_types.get(name)
+        return types is None or parent.interval_type in types
+
+    def _parent_keys_for(self, element: "SequenceInterval", name: str) -> List[int]:
+        if name not in element._parent_types:
+            return list(self._names.get(name, ()))
+        return super()._parent_keys_for(element, name)
+
+    def _change_name(self, elements: List["SequenceInterval"], new: Optional[str]) -> None:
+        old = elements[0].feature_id
+        super()._change_name(elements, new)
+        if old is None or new is None:
+            return
+        # stored GTF IDs of the renamed lines and their descendants, where they are equal to the old name
+        for element in elements:
+            if element.interval_type == "gene":
+                name = "gene_id"
+            elif element.interval_type in GTF_TRANSCRIPT_TYPES:
+                name = "transcript_id"
+            else:
+                continue
+            for line in self._traverse([element._key], "_child_keys"):
+                values = line._attributes.get(name)
+                if values and old in values:
+                    line._attributes[name] = [new if value == old else value for value in values]
+
     def _check_new_line(self, element: "SequenceInterval", same_name: List["SequenceInterval"]) -> None:
         for other in same_name:
             if other._line_key() != element._line_key():
@@ -615,6 +703,45 @@ class SequenceAnnotation(DirectedAcyclicGraph):
             owner._check_name(feature_id)
         owner._change_name([interval], feature_id)
 
+    @staticmethod
+    def _read_lines(
+        string: str, problems: "FileProblems", parse_line: Callable[[str, int], "SequenceInterval"]
+    ) -> Tuple[List[str], List[Tuple["SequenceInterval", List[str]]], List[str]]:
+        """Read the lines of a GFF3 or GTF file: the header, every interval with the comments before it, and the
+        comments at the end"""
+        headers: List[str] = []
+        lines: List[Tuple[SequenceInterval, List[str]]] = []
+        comments: List[str] = []
+        for line_number, line in enumerate(string.split("\n")):
+            line = line.strip()
+            if not line:
+                continue
+            if line == "##FASTA":
+                problems.add("Dropped ##FASTA section, the file will not round-trip", line_number)
+                break
+            if line[0] == "#":
+                (comments if lines else headers).append(line)
+                continue
+            interval = parse_line(line, line_number)
+            interval._line_number = line_number
+            lines.append((interval, comments))
+            comments = []
+        return headers, lines, comments
+
+    def _insert_line(self, interval: "SequenceInterval", comments: Optional[List[str]] = None) -> None:
+        self._insert(interval)
+        if comments:
+            self._comments[interval._key] = list(comments)
+
+    @staticmethod
+    def _read_string(filename: Optional[str], string: Optional[str]) -> str:
+        assert filename or string is not None
+        assert not (filename and string)
+        if filename:
+            with open(filename) as filehandle:
+                return filehandle.read()
+        return string
+
     @classmethod
     def from_gtf(
         cls,
@@ -624,10 +751,14 @@ class SequenceAnnotation(DirectedAcyclicGraph):
     ) -> "SequenceAnnotation":
         """Read a GTF formatted file or string. Exactly one of ``filename`` or ``string`` must be given.
 
-        GTF lines are linked by their ``gene_id`` and ``transcript_id`` attributes, and ``transcript`` lines become
-        ``mRNA`` intervals. Genes and transcripts that have no line of their own are created, spanning all their
-        child intervals. Other intervals get IDs based on their transcript and type, e.g. ``<transcript_id>.exon_0``.
-        Lines without a ``gene_id`` become intervals without parents, with IDs like ``repeat_region_0``.
+        The :attr:`~SequenceInterval.feature_id` of a gene line is its ``gene_id``, that of a transcript or mRNA line
+        its ``transcript_id``. Other lines are unnamed. Lines are linked by role: a line with a ``transcript_id``
+        to the transcript, a transcript (or a line without ``transcript_id``) to the gene, so a gene and a transcript
+        can share an ID. Genes and transcripts without a line of their own are created, spanning their lines, and
+        marked :attr:`~SequenceInterval.implied`: :meth:`to_gtf` leaves them out.
+
+        Comments, the quoting of values, and attributes named ``ID`` or ``Parent`` are kept, so that :meth:`to_gtf`
+        writes the file as it was read. Lines written differently, such as with other spacing, are warned about.
 
         Examples:
             >>> gtf = (
@@ -636,10 +767,12 @@ class SequenceAnnotation(DirectedAcyclicGraph):
             ... )
             >>> annotation = SequenceAnnotation.from_gtf(string=gtf)
             >>> gene = annotation["g1"]
-            >>> gene.start, gene.end
-            (100, 400)
-            >>> [interval.feature_id for interval in gene.children]
-            ['t1', 't1.exon_0', 't1.exon_1']
+            >>> gene.start, gene.end, gene.implied
+            (100, 400, True)
+            >>> [(interval.interval_type, interval.feature_id) for interval in gene.children]
+            [('transcript', 't1'), ('exon', None), ('exon', None)]
+            >>> annotation.to_gtf() == gtf
+            True
 
         Args:
             filename (Optional[str]): GTF filename
@@ -648,110 +781,83 @@ class SequenceAnnotation(DirectedAcyclicGraph):
 
         Returns:
             SequenceAnnotation: Sequence annotation
+
+        Raises:
+            ValueError: If a line does not have 9 columns, a start or end that is not an integer, or column 9 can not be
+                parsed
         """
-        assert filename or string
-        assert not (filename and string)
-        if filename:
-            with open(filename) as filehandle:
-                string = filehandle.read()
-        sequence_annotation = cls(sequence=sequence)
+        string = cls._read_string(filename, string)
+        problems = FileProblems()
+        headers, lines, trailing = cls._read_lines(
+            string,
+            problems,
+            lambda line, line_number: SequenceInterval.from_gtf_line(line, line_number, problems=problems),
+        )
 
-        header = True
-        intervals = []
-        for line_number, line in enumerate(string.split("\n")):
-            line = line.strip()
-            if not line:
-                continue
-            if line[0] == "#":
-                if header:
-                    sequence_annotation._gff_headers.append(line)
-                continue
-            header = False
-            interval = SequenceInterval.from_gtf_line(gtf_line=line, line_number=line_number)
-            interval._line_number = line_number
-            intervals.append(interval)
-
-        def first_value(interval: "SequenceInterval", key: str) -> Optional[str]:
-            values = interval._attributes.get(key)
+        def first_value(interval: "SequenceInterval", name: str) -> Optional[str]:
+            values = interval._attributes.get(name)
             return values[0] if values else None
 
-        # GTF lines have no IDs: genes and transcripts are identified by their gene_id and transcript_id attributes,
-        # other intervals get an ID based on their transcript (or gene) and type. Genes and transcripts that are not
-        # in the file are created from their first child, and span all their children.
-        gene_ids = {first_value(interval, "gene_id") for interval in intervals if interval.interval_type == "gene"}
-        transcript_ids = {
-            first_value(interval, "transcript_id")
-            for interval in intervals
-            if interval.interval_type in ("transcript", "mRNA")
+        gene_lines = {first_value(iv, "gene_id") for iv, _ in lines if iv.interval_type == "gene"}
+        transcript_lines = {
+            first_value(iv, "transcript_id") for iv, _ in lines if iv.interval_type in GTF_TRANSCRIPT_TYPES
         }
-        new_genes: Dict[str, SequenceInterval] = dict()
-        new_transcripts: Dict[str, SequenceInterval] = dict()
-        child_counter = Counter()
-        ordered_intervals = []
-        for interval in intervals:
-            gene_id = first_value(interval, "gene_id")
-            transcript_id = first_value(interval, "transcript_id")
-            if interval.interval_type == "gene" and gene_id:
-                interval._ids = [gene_id]
-            elif interval.interval_type in ("transcript", "mRNA") and transcript_id:
-                interval._ids = [transcript_id]
-                interval.interval_type = "mRNA"
-                interval._parents = [gene_id] if gene_id else []
-            elif not gene_id:
-                # not part of a gene (GTF requires a gene_id, but GFF3 converted to GTF can lack it)
-                child_count = child_counter[(None, interval.interval_type)]
-                child_counter[(None, interval.interval_type)] += 1
-                interval._ids = [f"{interval.interval_type}_{child_count}"]
-                interval._parents = []
-            else:
-                if gene_id not in gene_ids and gene_id not in new_genes:
-                    new_genes[gene_id] = SequenceInterval._spanning_interval(
-                        interval,
-                        feature_id=gene_id,
-                        interval_type="gene",
-                        parents=None,
-                        attributes=dict(gene_id=gene_id),
-                    )
-                    ordered_intervals.append(new_genes[gene_id])
-                if transcript_id and transcript_id not in transcript_ids and transcript_id not in new_transcripts:
-                    new_transcripts[transcript_id] = SequenceInterval._spanning_interval(
-                        interval,
-                        feature_id=transcript_id,
-                        interval_type="mRNA",
-                        parents=[gene_id],
-                        attributes=dict(gene_id=gene_id, transcript_id=transcript_id),
-                    )
-                    ordered_intervals.append(new_transcripts[transcript_id])
-                parent_id = transcript_id or gene_id
-                child_count = child_counter[(parent_id, interval.interval_type)]
-                child_counter[(parent_id, interval.interval_type)] += 1
-                interval._ids = [f"{parent_id}.{interval.interval_type}_{child_count}"]
-                interval._parents = [parent_id]
-            ordered_intervals.append(interval)
-
-        for interval in intervals:
-            for spanning_interval in (
-                new_genes.get(first_value(interval, "gene_id")),
-                new_transcripts.get(first_value(interval, "transcript_id")),
+        implied_genes: Dict[str, SequenceInterval] = dict()
+        implied_transcripts: Dict[str, SequenceInterval] = dict()
+        ordered: List[Tuple[SequenceInterval, List[str]]] = []
+        for interval, comments in lines:
+            gene_id, transcript_id = first_value(interval, "gene_id"), first_value(interval, "transcript_id")
+            is_gene = interval.interval_type == "gene"
+            is_transcript = interval.interval_type in GTF_TRANSCRIPT_TYPES
+            if gene_id and not is_gene and gene_id not in gene_lines and gene_id not in implied_genes:
+                implied_genes[gene_id] = SequenceInterval._implied_line(interval, "gene", gene_id, None)
+                ordered.append((implied_genes[gene_id], []))
+            if (
+                transcript_id
+                and not (is_gene or is_transcript)
+                and transcript_id not in transcript_lines
+                and transcript_id not in implied_transcripts
             ):
-                if spanning_interval is not None:
-                    spanning_interval.start = min(spanning_interval.start, interval.start)
-                    spanning_interval.end = max(spanning_interval.end, interval.end)
+                implied_transcripts[transcript_id] = SequenceInterval._implied_line(
+                    interval, "transcript", transcript_id, gene_id
+                )
+                ordered.append((implied_transcripts[transcript_id], []))
+            ordered.append((interval, comments))
 
-        for interval in ordered_intervals:
-            sequence_annotation._insert(interval)
-        problems = FileProblems()
+        # implied lines span the lines that name them
+        for interval, _ in lines:
+            spanning = []
+            if interval.interval_type != "gene":
+                spanning.append(implied_genes.get(first_value(interval, "gene_id")))
+                if interval.interval_type not in GTF_TRANSCRIPT_TYPES:
+                    spanning.append(implied_transcripts.get(first_value(interval, "transcript_id")))
+            for implied in spanning:
+                if implied is not None:
+                    implied.start = min(implied.start, interval.start)
+                    implied.end = max(implied.end, interval.end)
+
+        sequence_annotation = cls(sequence=sequence)
+        sequence_annotation._gff_headers = headers
+        for interval, comments in ordered:
+            sequence_annotation._insert_line(interval, comments)
+        sequence_annotation._trailing_comments = trailing
+        sequence_annotation._check_shared_ids(problems, by_type=True)
         sequence_annotation._link_all(problems)
         problems.warn()
         return sequence_annotation
 
     def to_gtf(self) -> str:
-        """GTF formatted string with all intervals
+        """GTF formatted string with the comments that were read and all intervals, except
+        :attr:`~SequenceInterval.implied` ones. A selection is written with the header and the comments before its
+        lines. ``mRNA`` is written as ``transcript``.
+
+        Lines read from GTF are written as they were read. Other lines get a ``gene_id`` and ``transcript_id`` from
+        their links where they don't have one, see :attr:`SequenceInterval.gtf_attributes`.
 
         Returns:
             str: GTF formatted string
         """
-        return "\n".join(interval.to_gtf_line() for interval in self)
+        return self._write_lines(lambda interval: interval.to_gtf_line(), skip=lambda interval: interval.implied)
 
     @classmethod
     def from_gff(
@@ -762,9 +868,9 @@ class SequenceAnnotation(DirectedAcyclicGraph):
     ) -> "SequenceAnnotation":
         """Read a GFF3 formatted file or string. Exactly one of ``filename`` or ``string`` must be given.
 
-        Comments and directives before the first line with an interval are kept, and written by :meth:`to_gff`.
-        Reading stops at a ``##FASTA`` line. Problems in the file are warned about, see ``specs/0.1.0.md``: lines are
-        kept as they are whenever possible, so that they can be written unchanged.
+        Comments and directives are kept, and written by :meth:`to_gff`. Reading stops at a ``##FASTA`` line.
+        Problems in the file are warned about, see ``specs/0.1.0.md``: lines are kept as they are whenever possible,
+        so that they can be written unchanged.
 
         Args:
             filename (Optional[str]): GFF3 filename
@@ -777,52 +883,40 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         Raises:
             ValueError: If a line does not have 9 columns, or a start or end that is not an integer
         """
-        assert filename or string
-        assert not (filename and string)
-        sequence_annotation = cls(sequence=sequence)
-        header = True
-        if filename:
-            with open(filename) as filehandle:
-                string = filehandle.read()
+        string = cls._read_string(filename, string)
         problems = FileProblems()
-        comments: List[str] = []
-        for line_number, line in enumerate(string.split("\n")):
-            line = line.strip()
-            if not line:
-                continue
-            if line == "##FASTA":
-                problems.add("Dropped ##FASTA section, the file will not round-trip", line_number)
-                break
-            if line[0] == "#":
-                if header:
-                    sequence_annotation._gff_headers.append(line)
-                else:
-                    comments.append(line)
-                continue
-            header = False
-            interval = SequenceInterval.from_gff_line(
+        headers, lines, trailing = cls._read_lines(
+            string,
+            problems,
+            lambda line, line_number: SequenceInterval.from_gff_line(
                 gff_line=line,
                 line_number=line_number,
                 attribute_parser=partial(parse_gff_attribute_string, problems=problems, line_number=line_number),
                 problems=problems,
-            )
-            interval._line_number = line_number
-            sequence_annotation._insert(interval)
-            if comments:
-                sequence_annotation._comments[interval._key] = comments
-                comments = []
-        sequence_annotation._trailing_comments = comments
+            ),
+        )
+        sequence_annotation = cls(sequence=sequence)
+        sequence_annotation._gff_headers = headers
+        for interval, comments in lines:
+            sequence_annotation._insert_line(interval, comments)
+        sequence_annotation._trailing_comments = trailing
         sequence_annotation._check_shared_ids(problems)
         sequence_annotation._link_all(problems)
         problems.warn()
         return sequence_annotation
 
-    def _check_shared_ids(self, problems: "FileProblems") -> None:
+    def _check_shared_ids(self, problems: "FileProblems", by_type: bool = False) -> None:
+        """Warn about lines that share an ID but differ. With by_type, lines of different types may share an ID, as
+        a gene and a transcript in GTF."""
         for keys in self._names.values():
-            lines = [self._elements[key] for key in keys]
-            if len({line._line_key() for line in lines}) > 1:
-                for line in lines:
-                    problems.add("Lines sharing an ID differ in seqid, type, strand or Parent", line._line_number)
+            groups: Dict[Any, List[SequenceInterval]] = dict()
+            for key in keys:
+                line = self._elements[key]
+                groups.setdefault(line.interval_type if by_type else None, []).append(line)
+            for lines in groups.values():
+                if len({line._line_key() for line in lines}) > 1:
+                    for line in lines:
+                        problems.add("Lines sharing an ID differ in seqid, type, strand or Parent", line._line_number)
 
     def add(self, element: "SequenceInterval") -> None:
         super().add(element)
@@ -857,7 +951,29 @@ class SequenceAnnotation(DirectedAcyclicGraph):
 
         Returns:
             str: GFF3 formatted string
+
+        Raises:
+            ValueError: If a ``Parent`` would be ambiguous (a gene and a transcript from GTF with the same ID), or a line
+                read from GTF has attributes named ``ID`` or ``Parent``
         """
+        owner = self._owner
+        for interval in self:
+            for name, types in interval._parent_types.items():
+                if name not in interval._parents:
+                    continue
+                others = sorted({str(other.interval_type) for other in owner._find(name)} - set(map(str, types)))
+                if others:
+                    raise ValueError(
+                        f"Parent={name} would be ambiguous in GFF3: {name} names a {interval._describe_parent(name)} "
+                        f"and a {', '.join(others)}. Use set_feature_id to give one of them another ID"
+                    )
+        return self._write_lines(lambda interval: interval.to_gff_line())
+
+    def _write_lines(
+        self, line_writer: Callable[["SequenceInterval"], str], skip: Callable[["SequenceInterval"], bool] = None
+    ) -> str:
+        """Write the header, the intervals (except skipped ones) with the comments before them, and, if this is not a
+        selection, the comments at the end"""
         owner = self._owner
         intervals = list(self)
         position = {interval._key: index for index, interval in enumerate(intervals)}
@@ -877,7 +993,8 @@ class SequenceAnnotation(DirectedAcyclicGraph):
             lines.extend(
                 comment for comment in owner._comments.get(interval._key, ()) if not (comment == "###" and crossed)
             )
-            lines.append(interval.to_gff_line())
+            if skip is None or not skip(interval):
+                lines.append(line_writer(interval))
         if not self._is_selection:
             lines.extend(owner._trailing_comments)
         return "".join(f"{line}\n" for line in lines)
@@ -889,11 +1006,11 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         string: Optional[str] = None,
         sequence: Optional["Sequence"] = None,
     ) -> "SequenceAnnotation":
-        """Read a json formatted file or string, as written by :meth:`to_json`. Exactly one of ``filename`` or
-        ``string`` must be given.
+        """Read a json formatted file or string, as written by :meth:`to_json`: a betula ``annotation-collection``
+        (https://github.com/holmrenser/betula). Exactly one of ``filename`` or ``string`` must be given.
 
-        The json must be a list of interval dictionaries (see :meth:`SequenceInterval.to_dict`). Each interval
-        dictionary can have a ``children`` list with more interval dictionaries.
+        A list of betula ``annotation`` nodes is read too, flat or nested (see :meth:`SequenceInterval.to_dict`). A
+        line is linked to the line it is nested in, and by name to the other parents in its ``Parent`` attribute.
 
         Args:
             filename (Optional[str]): json filename
@@ -902,39 +1019,81 @@ class SequenceAnnotation(DirectedAcyclicGraph):
 
         Returns:
             SequenceAnnotation: Sequence annotation
+
+        Raises:
+            ValueError: If the json is not an annotation collection, an annotation, or a list of annotations
         """
-        assert filename or string
-        assert not (filename and string)
-        if filename:
-            with open(filename) as filehandle:
-                string = filehandle.read()
-
+        data = json.loads(cls._read_string(filename, string))
         sequence_annotation = cls(sequence=sequence)
-
-        gene_dicts = json.loads(string)
-        assert isinstance(gene_dicts, list)
-
-        for top_dict in gene_dicts:
-            child_dicts = top_dict.pop("children", list())
-            sequence_annotation._insert(SequenceInterval.from_dict(interval_dict=top_dict))
-            for child_dict in child_dicts:
-                sequence_annotation._insert(SequenceInterval.from_dict(interval_dict=child_dict))
+        if isinstance(data, dict) and "features" in data:
+            sequence_annotation._gff_headers = list(data.get("headers", []))
+            nodes = data["features"]
+            sequence_annotation._trailing_comments = list(data.get("trailing_comments", []))
+        elif isinstance(data, dict):
+            nodes = [data]
+        elif isinstance(data, list):
+            nodes = data
+        else:
+            raise ValueError("json annotations must be an annotation collection, an annotation, or a list of them")
         problems = FileProblems()
+
+        def visit(node: Dict[str, Any], enclosing: Optional[SequenceInterval]) -> None:
+            interval = SequenceInterval.from_dict(node)
+            if enclosing is not None:
+                name = enclosing.feature_id
+                if name is None:
+                    problems.add("Nested under a line without ID, not linked")
+                else:
+                    if name not in interval._parents:
+                        problems.add("Nested under a line that Parent does not name, added to Parent")
+                        interval._parents.insert(0, name)
+                    # nesting says which line it belongs to, also when lines of several types share the name
+                    interval._parent_types = {**interval._parent_types, name: (enclosing.interval_type,)}
+            sequence_annotation._insert_line(interval, node.get("comments"))
+            for child in node.get("children") or ():
+                visit(child, interval)
+
+        for node in nodes:
+            visit(node, None)
+        sequence_annotation._check_shared_ids(problems, by_type=True)
         sequence_annotation._link_all(problems)
         problems.warn()
         return sequence_annotation
 
     def to_json(self, indent: Optional[int] = None) -> str:
-        """json formatted string with a list of interval dictionaries (see :meth:`SequenceInterval.to_dict`)
+        """json formatted string: a betula ``annotation-collection`` (https://github.com/holmrenser/betula), with the
+        header and comments, and the intervals as nested ``annotation`` nodes. Every line appears once, nested under
+        the first of its parents that is present. A selection is written with the header and the comments before its
+        lines.
+
+        Line order: json keeps the lines in nesting order (each line after its parent), not file order. Reading the
+        json back and writing GFF3 or GTF gives the same lines, but a line moves when it sits between the lines of a
+        tree it does not belong to, such as a ``repeat_region`` between the exons of a gene: it then comes after the
+        whole tree, with the comments before it. For a file sorted by position, sorting the output the same way gives
+        the original order back, except between lines with the same start that belong to different trees. json
+        written by :meth:`to_json` and read back gives the same json.
 
         Args:
             indent (Optional[int]): Indentation, passed to :func:`json.dumps`
 
         Returns:
             str: json formatted string
+
+        Raises:
+            ValueError: If a line can not be written in the betula schema, see :meth:`SequenceInterval.to_dict`
         """
-        interval_dicts = [interval.to_dict() for interval in self]
-        return json.dumps(interval_dicts, indent=indent)
+        owner = self._owner
+        intervals = list(self)
+        present = {interval._key for interval in intervals}
+        nodes = {interval._key: interval._node(owner._comments.get(interval._key)) for interval in intervals}
+        features = []
+        for interval in intervals:
+            parent_key = interval._nesting_parent(present)
+            (features if parent_key is None else nodes[parent_key]["children"]).append(nodes[interval._key])
+        collection = dict(type="annotation-collection", headers=list(owner._gff_headers), features=features)
+        if not self._is_selection:
+            collection["trailing_comments"] = list(owner._trailing_comments)
+        return json.dumps(collection, indent=indent)
 
 
 class SequenceInterval(DAGElement):
@@ -985,6 +1144,19 @@ class SequenceInterval(DAGElement):
     )
     _read_only_attributes = ("ID", "Parent")
     _gtf_interval_types = dict(mRNA="transcript")
+
+    # Rarely used state, as class defaults that lines replace (never change in place) when they need it, which keeps
+    # reading and copying fast.
+    # Types a parent must have, by parent name: set for lines read from GTF, or nested in json
+    _parent_types: Mapping[str, Tuple[str, ...]] = MappingProxyType({})
+    _implied = False
+    # score as read, written while the score is unchanged
+    _score_text: Optional[str] = None
+    # GTF: read from GTF, names of attributes written without quotes, and attributes named ID or Parent, kept with
+    # their position
+    _read_from_gtf = False
+    _gtf_unquoted: FrozenSet[str] = frozenset()
+    _gtf_reserved: Tuple[Tuple[int, str, List[str]], ...] = ()
 
     name = attribute_shortcut("Name")
     alias = attribute_shortcut("Alias")
@@ -1062,6 +1234,24 @@ class SequenceInterval(DAGElement):
         else:
             self._ids = [name]
 
+    @property
+    def implied(self) -> bool:
+        """Whether the interval is not a line of the file it was read from, but follows from it: a GTF gene or
+        transcript known only from the ``gene_id`` or ``transcript_id`` of other lines. :meth:`SequenceAnnotation.to_gtf`
+        leaves it out."""
+        return self._implied
+
+    def _parent_renamed(self, old: str, new: str) -> None:
+        super()._parent_renamed(old, new)
+        if old in self._parent_types:
+            parent_types = dict(self._parent_types)
+            types = parent_types.pop(old)
+            parent_types[new] = tuple(dict.fromkeys(parent_types.get(new, ()) + types))
+            self._parent_types = parent_types
+
+    def _describe_parent(self, name: str) -> str:
+        return " or ".join(self._parent_types.get(name, ("line",)))
+
     def _line_key(self) -> Tuple[Any, ...]:
         """What the lines of one feature must share"""
         return (self.seqid, self.interval_type, self.strand, tuple(self._parents))
@@ -1079,86 +1269,237 @@ class SequenceInterval(DAGElement):
         return {name: list(values) for name, values in self.attributes.items()}
 
     @property
-    def gtf_attributes(self) -> Dict[str, str]:
-        """Attributes for GTF output: :attr:`gff_attributes` without ``ID`` and ``Parent``, plus a ``<type>_id``
-        attribute for the interval itself if it is a gene or mRNA, and for every ancestor (e.g. ``transcript_id`` and
-        ``gene_id`` for an exon). Intervals with multiple parents of the same type get a single ``<type>_id``.
+    def gtf_attributes(self) -> Dict[str, List[str]]:
+        """Attributes for GTF output: the attributes without ``ID`` and ``Parent``. A line that was not read from GTF
+        also gets a ``gene_id`` (its own ID for a gene, else that of the nearest gene it descends from) and a
+        ``transcript_id`` (likewise, for transcripts and mRNAs) where it has none.
         """
+        attributes = {name: list(values) for name, values in self._attributes.items()}
+        if self._read_from_gtf:
+            return attributes
+        filled = dict()
+        if "gene_id" not in attributes:
+            gene_id = self.feature_id if self.interval_type == "gene" else self._nearest_ancestor_id(("gene",))
+            if gene_id is not None:
+                filled["gene_id"] = [gene_id]
+        if "transcript_id" not in attributes and self.interval_type != "gene":
+            if self.interval_type in GTF_TRANSCRIPT_TYPES:
+                transcript_id = self.feature_id
+            else:
+                transcript_id = self._nearest_ancestor_id(GTF_TRANSCRIPT_TYPES)
+            if transcript_id is not None:
+                filled["transcript_id"] = [transcript_id]
+        return {**filled, **attributes}
 
-        def get_gtf_type(gff_interval_type):
-            return self._gtf_interval_types.get(gff_interval_type, gff_interval_type)
-
-        ancestors = self.parents if self._container is not None else []
-        parent_ids = {f"{get_gtf_type(parent.interval_type)}_id": parent.feature_id for parent in ancestors}
-
-        attributes = {key: value for key, value in self.gff_attributes.items() if key not in ("ID", "Parent")}
-        if self.interval_type == "gene":
-            attributes["gene_id"] = self.feature_id
-        elif self.interval_type == "mRNA":
-            attributes["transcript_id"] = self.feature_id
-        return {**attributes, **parent_ids}
+    def _nearest_ancestor_id(self, types: Tuple[str, ...]) -> Optional[str]:
+        """feature_id of the nearest ancestor of one of the types, breadth first"""
+        if self._container is None:
+            return None
+        elements = self._container._owner._elements
+        queue, seen = list(self._parent_keys), set()
+        while queue:
+            key = queue.pop(0)
+            if key in seen:
+                continue
+            seen.add(key)
+            ancestor = elements[key]
+            if ancestor.interval_type in types:
+                return ancestor.feature_id
+            queue.extend(ancestor._parent_keys)
+        return None
 
     @classmethod
-    def _spanning_interval(
-        cls,
-        child: "SequenceInterval",
-        feature_id: str,
-        interval_type: str,
-        parents: Optional[List[str]],
-        attributes: Mapping[str, Any],
+    def _implied_line(
+        cls, line: "SequenceInterval", interval_type: str, feature_id: str, gene_id: Optional[str]
     ) -> "SequenceInterval":
-        """Create an interval (e.g. a gene) on the same sequence and strand as ``child``, starting with the span of
-        ``child``"""
-        return cls(
+        """An implied GTF gene or transcript, on the sequence and strand of ``line``, starting with its span"""
+        attributes = dict(gene_id=[gene_id or feature_id])
+        if interval_type != "gene":
+            attributes = (
+                dict(gene_id=[gene_id], transcript_id=[feature_id]) if gene_id else dict(transcript_id=[feature_id])
+            )
+        interval = cls(
             feature_id=feature_id,
-            seqid=child.seqid,
-            source=child.source,
+            seqid=line.seqid,
+            source=line.source,
             interval_type=interval_type,
-            start=child.start,
-            end=child.end,
+            start=line.start,
+            end=line.end,
             score=".",
-            strand=child.strand,
+            strand=line.strand,
             phase=".",
-            parents=parents,
+            parents=[gene_id] if interval_type != "gene" and gene_id else None,
             attributes=attributes,
         )
+        if interval_type != "gene" and gene_id:
+            interval._parent_types = {gene_id: ("gene",)}
+        interval._implied = True
+        interval._read_from_gtf = True
+        return interval
 
     @classmethod
-    def from_gtf_line(cls, gtf_line: Optional[str] = None, line_number: Optional[int] = None) -> "SequenceInterval":
-        """Create an interval from a single GTF line
+    def from_gtf_line(
+        cls, gtf_line: Optional[str] = None, line_number: Optional[int] = None, problems: Optional[FileProblems] = None
+    ) -> "SequenceInterval":
+        """Create an interval from a single GTF line. Its :attr:`feature_id` is its ``gene_id`` on a gene line, its
+        ``transcript_id`` on a transcript or mRNA line, else ``None``. It names its transcript as parent, or its gene
+        if it is a transcript or has no ``transcript_id``.
 
         Args:
             gtf_line (Optional[str]): GTF formatted line
-            line_number (Optional[int]): Line number, used in error messages
+            line_number (Optional[int]): Line number (0-based), used to describe problems
+            problems (Optional[FileProblems]): Collects problems. Problems are immediately warned about when not given.
 
         Returns:
             SequenceInterval: Interval
 
         Raises:
-            ValueError: If the start, end, score, strand, or phase column has an invalid value
+            ValueError: If the line does not have 9 columns, if the start, end or score column has an invalid value, or
+                if column 9 can not be parsed
         """
-        return cls.from_gff_line(gtf_line, line_number, parse_gtf_attribute_string)
+        found = problems if problems is not None else FileProblems()
+        columns, column9 = cls._parse_columns(gtf_line, line_number, found)
+        attributes: Dict[str, List[str]] = dict()
+        quoting: Dict[str, Set[bool]] = dict()
+        for name, value, quoted in parse_gtf_attribute_items(column9):
+            attributes.setdefault(name, []).append(value)
+            quoting.setdefault(name, set()).add(quoted)
+        reserved = [
+            (index, name, attributes[name])
+            for index, name in enumerate(attributes)
+            if name in cls._read_only_attributes
+        ]
+        for _, name, _ in reserved:
+            del attributes[name]
+        if reserved:
+            found.add(
+                'GTF attributes named "ID" or "Parent" are kept for GTF output only: attributes does not show them, '
+                "and they can not be written to GFF3 or json",
+                line_number,
+            )
+
+        gene_id = attributes.get("gene_id", [None])[0]
+        transcript_id = attributes.get("transcript_id", [None])[0]
+        ids, parent, parent_types = [], None, None
+        interval_type = columns["interval_type"]
+        if interval_type == "gene":
+            ids = [gene_id] if gene_id else []
+        elif interval_type in GTF_TRANSCRIPT_TYPES:
+            ids = [transcript_id] if transcript_id else []
+            parent, parent_types = gene_id, ("gene",)
+        elif transcript_id:
+            parent, parent_types = transcript_id, GTF_TRANSCRIPT_TYPES
+        else:
+            parent, parent_types = gene_id, ("gene",)
+
+        score_text = columns.pop("score_text")
+        interval = cls(**columns, parents=[parent] if parent else None, attributes=attributes)
+        interval._ids = ids
+        if parent:
+            interval._parent_types = {parent: parent_types}
+        interval._score_text = score_text
+        interval._read_from_gtf = True
+        interval._gtf_unquoted = frozenset(name for name, quoted in quoting.items() if quoted == {False})
+        interval._gtf_reserved = tuple(reserved)
+        if interval._gtf_attribute_column() != column9:
+            found.add(
+                'GTF attributes not written as key "value"; separated by single spaces, the file will not round-trip '
+                "exactly",
+                line_number,
+            )
+        if problems is None:
+            found.warn()
+        return interval
+
+    def _gtf_attribute_column(self) -> str:
+        items = list(self.gtf_attributes.items())
+        for index, name, values in self._gtf_reserved:
+            items.insert(index, (name, values))
+        return format_gtf_attribute_items(items, self._gtf_unquoted)
+
+    def _column_values(self, interval_type: Optional[str] = None) -> List[str]:
+        """The eight fixed columns, as written"""
+        columns = [getattr(self, column) for column in self._fields]
+        if interval_type is not None:
+            columns[2] = interval_type
+        columns[5] = self._score_column()
+        return ["." if value is None else str(value) for value in columns]
+
+    def _score_column(self) -> str:
+        score = self.score
+        if score is None:
+            return "."
+        if self._score_text is not None and isinstance(score, (int, float)) and not isinstance(score, bool):
+            try:
+                if float(self._score_text) == score:
+                    return self._score_text
+            except ValueError:
+                pass
+        return str(score)
+
+    def _check_writable(self, file_format: str) -> None:
+        if self._gtf_reserved:
+            names = ", ".join(name for _, name, _ in self._gtf_reserved)
+            raise ValueError(
+                f"{self._describe()} has GTF attributes named {names}, which can not be written to {file_format}: they "
+                "name graph state in picea"
+            )
 
     def to_gtf_line(self) -> str:
-        """GTF formatted line (without a trailing newline). The ``mRNA`` type is written as ``transcript``.
+        """GTF formatted line (without a trailing newline). The ``mRNA`` type is written as ``transcript``. See
+        :attr:`gtf_attributes` for column 9.
 
         Returns:
             str: GTF formatted line
         """
         interval_type = self._gtf_interval_types.get(self.interval_type, self.interval_type)
-        return "\t".join(
-            [
-                self.seqid,
-                self.source,
-                interval_type,
-                str(self.start),
-                str(self.end),
-                str(self.score),
-                self.strand,
-                str(self.phase),
-                format_gtf_attribute_string(self.gtf_attributes),
-            ]
+        return "\t".join([*self._column_values(interval_type), self._gtf_attribute_column()])
+
+    @classmethod
+    def _parse_columns(cls, line: str, line_number: Optional[int], found: FileProblems) -> Tuple[Dict[str, Any], str]:
+        """The eight fixed columns of a GFF3 or GTF line as constructor arguments (plus the score as written), and
+        column 9"""
+        where = f", line {line_number + 1}" if line_number is not None else ""
+        parts = line.split("\t")
+        if len(parts) != 9:
+            raise ValueError(f"GFF and GTF lines must have 9 tab-separated columns, found {len(parts)}{where}")
+        seqid, source, interval_type, start, end, score, strand, phase = parts[:8]
+        try:
+            start = int(start)
+            end = int(end)
+        except ValueError as err:
+            raise ValueError(f"GFF start and end fields must be integer{where}") from err
+        if start > end:
+            found.add("Start after end", line_number)
+
+        score_text = None
+        if score != ".":
+            score_text = score
+            try:
+                score = float(score)
+            except ValueError as err:
+                raise ValueError(f"GFF score field must be a float{where}") from err
+
+        if strand not in ("+", "-", ".", "?"):
+            found.add('Invalid strand (not "+", "-", "." or "?"), kept as it is', line_number)
+
+        if phase in ("0", "1", "2"):
+            phase = int(phase)
+        elif phase != ".":
+            found.add('Invalid phase (not "0", "1", "2" or "."), kept as it is', line_number)
+
+        columns = dict(
+            seqid=seqid,
+            source=source,
+            interval_type=interval_type,
+            start=start,
+            end=end,
+            score=score,
+            strand=strand,
+            phase=phase,
+            score_text=score_text,
         )
+        return columns, parts[8]
 
     @classmethod
     def from_gff_line(
@@ -1184,52 +1525,16 @@ class SequenceInterval(DAGElement):
             ValueError: If the line does not have 9 columns, or if the start, end or score column has an invalid value
         """
         found = problems if problems is not None else FileProblems()
-        where = f", line {line_number + 1}" if line_number is not None else ""
-        gff_parts = gff_line.split("\t")
-        if len(gff_parts) != 9:
-            raise ValueError(f"GFF and GTF lines must have 9 tab-separated columns, found {len(gff_parts)}{where}")
-        seqid, source, interval_type, start, end, score, strand, phase = gff_parts[:8]
-        try:
-            start = int(start)
-            end = int(end)
-        except ValueError as err:
-            raise ValueError(f"GFF start and end fields must be integer{where}") from err
-        if start > end:
-            found.add("Start after end", line_number)
-
-        if score != ".":
-            try:
-                score = float(score)
-            except ValueError as err:
-                raise ValueError(f"GFF score field must be a float{where}") from err
-
-        if strand not in ("+", "-", ".", "?"):
-            found.add('Invalid strand (not "+", "-", "." or "?"), kept as it is', line_number)
-
-        if phase in ("0", "1", "2"):
-            phase = int(phase)
-        elif phase != ".":
-            found.add('Invalid phase (not "0", "1", "2" or "."), kept as it is', line_number)
-
-        attributes = attribute_parser(gff_parts[8])
+        columns, column9 = cls._parse_columns(gff_line, line_number, found)
+        attributes = attribute_parser(column9)
         ids = attributes.pop("ID", [])
         if len(ids) > 1:
             found.add("Several values of ID, the first is the feature_id", line_number)
         parents = attributes.pop("Parent", None)
-
-        interval = cls(
-            seqid=seqid,
-            source=source,
-            interval_type=interval_type,
-            start=start,
-            end=end,
-            score=score,
-            strand=strand,
-            phase=phase,
-            parents=parents,
-            attributes=attributes,
-        )
+        score_text = columns.pop("score_text")
+        interval = cls(**columns, parents=parents, attributes=attributes)
         interval._ids = ids
+        interval._score_text = score_text
         if problems is None:
             found.warn()
         return interval
@@ -1242,62 +1547,156 @@ class SequenceInterval(DAGElement):
 
         Returns:
             str: GFF3 formatted line
+
+        Raises:
+            ValueError: If the interval was read from GTF and has attributes named ``ID`` or ``Parent``
         """
-        columns = [getattr(self, column) for column in self._fields]
-        gff_line = "\t".join(
-            [
-                *("." if value is None else str(value) for value in columns),
-                format_gff_attribute_string(self.gff_attributes),
-            ]
-        )
+        self._check_writable("GFF3")
+        gff_line = "\t".join([*self._column_values(), format_gff_attribute_string(self.gff_attributes)])
         if trailing_newline:
             gff_line = f"{gff_line}\n"
         return gff_line
 
     @classmethod
     def from_dict(cls, interval_dict: Dict[str, Any]) -> "SequenceInterval":
-        """Create an interval from a dictionary, as created by :meth:`to_dict`
+        """Create an interval from a betula ``annotation`` node, as created by :meth:`to_dict`. Nested ``children``
+        are ignored: :meth:`SequenceAnnotation.from_json` reads them.
 
         Args:
-            interval_dict (Dict[str, Any]): The eight fixed GFF3 fields, ``ID``, and an ``attributes`` dictionary
+            interval_dict (Dict[str, Any]): The eight fixed GFF3 fields, ``ID``, ``attributes`` and ``implied``
 
         Returns:
-            SequenceInterval: Interval
+            SequenceInterval: Interval, that belongs to no annotation
         """
-        interval_dict = dict(interval_dict)
-        attributes = dict(interval_dict.pop("attributes", dict()))
+        attributes = dict(interval_dict.get("attributes") or {})
         parents = attributes.pop("Parent", None)
-        feature_id = interval_dict.pop("ID", None)
-        return cls(**interval_dict, feature_id=feature_id, attributes=attributes, parents=parents)
+        ids = attributes.pop("ID", None)
+        feature_id = interval_dict.get("ID")
+        if isinstance(ids, str):
+            ids = [ids]
+        if ids is None:
+            ids = [] if feature_id is None else [feature_id]
+        elif feature_id is not None and (not ids or ids[0] != feature_id):
+            ids = [feature_id, *(value for value in ids if value != feature_id)]
+        score, score_text = interval_dict.get("score", "."), None
+        if isinstance(score, int) and not isinstance(score, bool):
+            score, score_text = float(score), str(score)
+        interval = cls(
+            seqid=interval_dict.get("seqid"),
+            source=interval_dict.get("source"),
+            interval_type=interval_dict.get("interval_type"),
+            start=interval_dict.get("start"),
+            end=interval_dict.get("end"),
+            score=score,
+            strand=interval_dict.get("strand"),
+            phase=interval_dict.get("phase"),
+            parents=parents,
+            attributes=attributes,
+        )
+        interval._ids = list(ids)
+        interval._score_text = score_text
+        if interval_dict.get("implied", False):
+            interval._implied = True
+        return interval
 
     def to_dict(self, include_children: bool = False) -> Dict[str, Any]:
-        """Dictionary with the eight fixed GFF3 fields, ``ID``, and an ``attributes`` dictionary with all other
-        attributes
+        """A betula ``annotation`` node (https://github.com/holmrenser/betula): the eight fixed GFF3 fields, ``ID``
+        (absent for an unnamed line), ``attributes`` (with ``Parent``, and with ``ID`` if there are several), and
+        ``implied`` (if true).
 
         Args:
-            include_children (bool): Add a ``children`` list with the dictionaries of all descendant intervals
+            include_children (bool): Nest all descendant intervals in ``children``, each once: a line with several
+                parents is nested under the first one that is a descendant (or this interval)
 
         Returns:
             Dict[str, Any]: Interval dictionary
+
+        Raises:
+            ValueError: If the interval can not be written in the betula schema: a missing seqid, type, start or end,
+                an invalid strand or phase, a start below 1 or after the end, or GTF attributes named ``ID`` or
+                ``Parent``
         """
-        attributes = self.gff_attributes
-        attributes.pop("ID", None)
-        interval_dict = dict(
-            ID=self.feature_id,
+        node = self._node()
+        if include_children and self._container is not None:
+            owner = self._container._owner
+            keys = owner._descendant_keys([self._key])
+            nodes = {self._key: node}
+            descendants = [interval for interval in owner if interval._key in keys and interval is not self]
+            for interval in descendants:
+                nodes[interval._key] = interval._node()
+            for interval in descendants:
+                nodes[interval._nesting_parent(keys)]["children"].append(nodes[interval._key])
+        return node
+
+    def _nesting_parent(self, present: Iterable[int]) -> Optional[int]:
+        """Key of the line to nest this line under in json: the first linked parent that is present"""
+        if self._container is None:
+            return None
+        elements = self._container._owner._elements
+        for name in self._parents:
+            for key in self._parent_keys:
+                if key in present and elements[key]._name == name:
+                    return key
+        return None
+
+    def _node(self, comments: Optional[List[str]] = None) -> Dict[str, Any]:
+        problems = []
+        for name in ("seqid", "interval_type"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value:
+                problems.append(f"no {name}")
+        for name in ("start", "end"):
+            value = getattr(self, name)
+            if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+                problems.append(f"{name} must be an integer of at least 1")
+        if not problems and self.start > self.end:
+            problems.append("start after end")
+        strand = "." if self.strand is None else self.strand
+        if strand not in ("+", "-", ".", "?"):
+            problems.append(f"invalid strand {strand!r}")
+        phase = "." if self.phase is None else self.phase
+        if phase in ("0", "1", "2"):
+            phase = int(phase)
+        if phase not in (0, 1, 2, ".") or isinstance(phase, bool):
+            problems.append(f"invalid phase {phase!r}")
+        score = "." if self.score is None else self.score
+        if score != "." and (not isinstance(score, (int, float)) or isinstance(score, bool)):
+            problems.append(f"invalid score {score!r}")
+        if self._gtf_reserved:
+            problems.append(f"GTF attributes named {', '.join(name for _, name, _ in self._gtf_reserved)}")
+        if problems:
+            raise ValueError(
+                f"{self._describe()} can not be written as json (betula annotation): {'; '.join(problems)}"
+            )
+        if score != "." and self._score_text is not None and re.fullmatch(r"-?\d+", self._score_text):
+            if int(self._score_text) == score:
+                score = int(self._score_text)
+        attributes: Dict[str, List[str]] = dict()
+        if len(self._ids) > 1:
+            attributes["ID"] = list(self._ids)
+        if self._parents:
+            attributes["Parent"] = list(self._parents)
+        attributes.update({name: [str(value) for value in values] for name, values in self._attributes.items()})
+        node: Dict[str, Any] = dict()
+        if self.feature_id is not None:
+            node["ID"] = self.feature_id
+        node.update(
             seqid=self.seqid,
-            source=self.source,
+            source="." if self.source is None else str(self.source),
             interval_type=self.interval_type,
             start=self.start,
             end=self.end,
-            score=self.score,
-            strand=self.strand,
-            phase=self.phase,
+            score=score,
+            strand=strand,
+            phase=phase,
             attributes=attributes,
         )
-        if include_children:
-            children = [child.to_dict() for child in self.children]
-            interval_dict["children"] = children
-        return interval_dict
+        if comments:
+            node["comments"] = list(comments)
+        if self._implied:
+            node["implied"] = True
+        node["children"] = []
+        return node
 
     def to_json(self, include_children: bool = False, indent: Optional[int] = None) -> str:
         """json formatted string of :meth:`to_dict`
