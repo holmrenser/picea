@@ -2,7 +2,8 @@ import json
 import re
 from abc import ABCMeta, abstractmethod
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field, replace
+from copy import deepcopy
+from dataclasses import dataclass, field
 from functools import partial
 from itertools import chain
 from subprocess import PIPE, Popen
@@ -579,17 +580,18 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         >>> annotation["mRNA1"].children.select(feature_id="protein1").elements[0].end
         30
 
-    Args:
-        sequence (Optional[Sequence]): Annotated sequence
+    An annotation belongs to at most one owner, a sequence collection (:attr:`SequenceCollection.annotation`) or a
+    :class:`Sequence`, which gives intervals their bases: :attr:`sequence` and :meth:`sequences`.
     """
 
     _copied_state = ("_gff_headers", "_comments", "_trailing_comments")
     _parent_label = "Parent"
     _selectable = ("feature_id", "seqid", "start", "end", "strand", "interval_type")
+    # the collection or Sequence this annotation belongs to
+    _attached: Optional[Any] = None
 
-    def __init__(self, sequence: Optional["Sequence"] = None) -> None:
+    def __init__(self) -> None:
         super().__init__()
-        self.sequence = sequence
         # comments and directives before the first line
         self._gff_headers: List[str] = list()
         # comments and directives after the first line: by the key of the line they precede, or at the end
@@ -716,18 +718,22 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         if "_parent_types" in old.__dict__:
             new._parent_types = old._parent_types
 
-    def select(self, **criteria: Any) -> "SequenceAnnotation":
-        """Select the intervals that match all criteria. Every criterion is a value that must be equal.
+    def select(self, *interval_types: str, **criteria: Any) -> "SequenceAnnotation":
+        """Select the intervals of any of the given types that match all criteria. Every criterion is a value that
+        must be equal.
 
         Examples:
             >>> gff = "ctg1\\t.\\tgene\\t1\\t90\\t.\\t+\\t.\\tID=gene1\\nctg1\\t.\\texon\\t1\\t30\\t.\\t+\\t.\\tParent=gene1\\n"
             >>> annotation = SequenceAnnotation.from_gff(string=gff)
             >>> [interval.interval_type for interval in annotation.select(start=1, strand="+")]
             ['gene', 'exon']
+            >>> len(annotation.select("exon"))
+            1
             >>> len(annotation.select(feature_id=None))
             1
 
         Args:
+            *interval_types (str): Types, such as ``"CDS"`` or ``"exon"``: all types when none are given
             **criteria: Any of ``feature_id``, ``seqid``, ``start``, ``end``, ``strand`` and ``interval_type``
 
         Returns:
@@ -745,8 +751,216 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         return self._select(
             interval
             for interval in intervals
-            if all(getattr(interval, name) == value for name, value in criteria.items())
+            if (not interval_types or interval.interval_type in interval_types)
+            and all(getattr(interval, name) == value for name, value in criteria.items())
         )
+
+    # Sequences of intervals
+
+    @property
+    def sequence(self) -> str:
+        """Bases of the intervals: their lines sorted by position and joined, reverse complemented on the ``-``
+        strand. Phase is not used.
+
+        Examples:
+            >>> gff = (
+            ...     "ctg1\\t.\\tmRNA\\t1\\t9\\t.\\t-\\t.\\tID=mRNA1\\n"
+            ...     "ctg1\\t.\\tCDS\\t1\\t3\\t.\\t-\\t0\\tID=cds1;Parent=mRNA1\\n"
+            ...     "ctg1\\t.\\tCDS\\t7\\t9\\t.\\t-\\t0\\tID=cds1;Parent=mRNA1\\n"
+            ... )
+            >>> seqs = SequenceCollection([("ctg1", "TTAGGGCAT")], annotation=SequenceAnnotation.from_gff(string=gff))
+            >>> seqs.annotation["mRNA1"].children.select("CDS").sequence
+            'ATGTAA'
+
+        Raises:
+            ValueError: If the annotation belongs to no collection or sequence, if there are no intervals, or if they
+                are on several sequences or strands, overlap, or lie outside their sequence
+            KeyError: If the sequence of the intervals is not in the collection
+        """
+        return self._owner._joined(list(self))
+
+    def sequences(self, *parts: str) -> "SequenceCollection":
+        """Sequences of the features in this annotation: one per feature (the lines of a multi-line feature are
+        joined, see :attr:`sequence`), or, with ``parts``, the joined children of those types of each feature.
+
+        Examples:
+            >>> gff = (
+            ...     "ctg1\\t.\\tmRNA\\t1\\t9\\t.\\t+\\t.\\tID=mRNA1\\n"
+            ...     "ctg1\\t.\\tCDS\\t1\\t3\\t.\\t+\\t0\\tParent=mRNA1\\n"
+            ...     "ctg1\\t.\\tCDS\\t7\\t9\\t.\\t+\\t0\\tParent=mRNA1\\n"
+            ... )
+            >>> seqs = SequenceCollection([("ctg1", "ATGCCCTAA")], annotation=SequenceAnnotation.from_gff(string=gff))
+            >>> proteins = seqs.annotation.select("mRNA").sequences("CDS").translate()
+            >>> proteins.to_fasta()
+            '>mRNA1\\nM*'
+
+        Args:
+            *parts (str): Types of children, such as ``"CDS"`` or ``"exon"``
+
+        Returns:
+            SequenceCollection: Sequences named by ``feature_id``, or ``seqid:start-end`` for unnamed lines
+
+        Raises:
+            ValueError: As :attr:`sequence`, and if headers are not unique
+            KeyError: As :attr:`sequence`
+        """
+        owner = self._owner
+        features: Dict[Any, List[SequenceInterval]] = dict()
+        for interval in self:
+            key = interval._key if interval.feature_id is None else (interval.feature_id, interval.interval_type)
+            features.setdefault(key, []).append(interval)
+        records = []
+        for lines in features.values():
+            first = lines[0]
+            header = first.feature_id or f"{first.seqid}:{first.start}-{first.end}"
+            if parts:
+                keys = dict.fromkeys(key for line in lines for key in line._child_keys)
+                lines = [owner._elements[key] for key in keys if owner._elements[key].interval_type in parts]
+                if not lines:
+                    raise ValueError(f"{first._describe()} has no children of type {' or '.join(parts)}")
+            records.append((header, owner._joined(lines)))
+        return SequenceCollection(records, alphabet=owner._bases_owner()._alphabet_of())
+
+    def _bases_owner(self) -> Any:
+        attached = self._owner._attached
+        if attached is None:
+            raise ValueError("The annotation belongs to no sequence collection or sequence, so it has no bases")
+        return attached
+
+    def _joined(self, intervals: List["SequenceInterval"]) -> str:
+        if not intervals:
+            raise ValueError("There are no intervals to get bases of")
+        attached = self._bases_owner()
+        seqids = {interval.seqid for interval in intervals}
+        strands = {interval.strand for interval in intervals}
+        if len(seqids) > 1:
+            raise ValueError(f"The intervals are on several sequences: {', '.join(sorted(map(str, seqids)))}")
+        if len(strands) > 1:
+            raise ValueError(f"The intervals are on several strands: {', '.join(sorted(map(str, strands)))}")
+        intervals = sorted(intervals, key=lambda interval: (interval.start, interval.end))
+        (seqid,) = seqids
+        bases = attached._bases_of(seqid)
+        for index, interval in enumerate(intervals):
+            if index and interval.start <= intervals[index - 1].end:
+                raise ValueError(f"{intervals[index - 1]._describe()} and {interval._describe()} overlap")
+            if interval.start < 1 or interval.end > len(bases):
+                raise ValueError(f"{interval._describe()} lies outside {seqid} (length {len(bases)})")
+        joined = "".join(bases[interval.start - 1 : interval.end] for interval in intervals)
+        if strands == {"-"}:
+            joined = attached._alphabet_of().complement(joined[::-1])
+        return joined
+
+    # Owners
+
+    def _attach(self, owner: Any) -> None:
+        """Make ``owner`` (a collection or Sequence) the owner, after checking the intervals"""
+        if self._is_selection:
+            raise TypeError("A selection can not be attached, attach the annotation it was selected from")
+        if self._attached is not None and self._attached is not owner:
+            raise ValueError("The annotation already belongs to a collection or sequence, attach a copy (copy())")
+        owner._check_intervals(self)
+        self._attached = owner
+
+    def add(self, element: "SequenceInterval") -> None:
+        if self._attached is not None and isinstance(element, SequenceInterval) and not self._is_selection:
+            self._attached._check_intervals([element])
+        super().add(element)
+        # new lines go after the comments at the end of the file
+        if self._trailing_comments:
+            self._comments[element._key] = self._trailing_comments
+            self._trailing_comments = []
+
+    def copy(self) -> "SequenceAnnotation":
+        new = super().copy()
+        new._attached = None
+        return new
+
+    copy.__doc__ = DirectedAcyclicGraph.copy.__doc__
+
+    def _derived(self, change: Optional[Callable[["SequenceInterval"], bool]] = None) -> "SequenceAnnotation":
+        """New annotation with copies of the intervals, changed by ``change`` (which returns ``False`` to leave a line
+        out), and the comments of the lines, without file headers. Links to lines that are left out are dropped with a
+        warning."""
+        owner = self._owner
+        kept: Dict[int, SequenceInterval] = dict()
+        for interval in self:
+            line = deepcopy(interval)
+            if change is None or change(line) is not False:
+                kept[interval._key] = line
+        n_dropped = 0
+        for key, line in kept.items():
+            parent_keys = owner._elements[key]._parent_keys
+            lost = [
+                name
+                for name in dict.fromkeys(line._parents)
+                if any(owner._elements[parent]._name == name for parent in parent_keys)
+                and not any(parent in kept and owner._elements[parent]._name == name for parent in parent_keys)
+            ]
+            if lost:
+                n_dropped += 1
+                line._parents = [name for name in line._parents if name not in lost]
+                if any(name in line._parent_types for name in lost):
+                    line._parent_types = {name: types for name, types in line._parent_types.items() if name not in lost}
+        new = SequenceAnnotation()
+        for key, line in kept.items():
+            new._insert_line(line, owner._comments.get(key))
+        new._link_all(FileProblems())
+        if n_dropped:
+            warn(f"{n_dropped} interval(s) lost links to parents that are left out", stacklevel=4)
+        return new
+
+    def _remove_lines(self, keys: Iterable[int]) -> Callable[[], None]:
+        """Check that the lines can be removed together, and return a function that removes them"""
+        keys = set(keys)
+        orphans = [
+            self._elements[child]
+            for key in keys
+            for child in self._elements[key]._child_keys
+            if child not in keys and set(self._elements[child]._parent_keys) <= keys
+        ]
+        if orphans:
+            raise ValueError(
+                f"Would leave intervals without parent: {', '.join(child._describe() for child in orphans)}"
+            )
+
+        def remove() -> None:
+            remaining = set(keys)
+            while remaining:
+                leaves = [key for key in sorted(remaining) if not set(self._elements[key]._child_keys) & remaining]
+                for key in leaves:
+                    self.pop(self._elements[key])
+                    remaining.discard(key)
+
+        return remove
+
+    def _merge(self, other: "SequenceAnnotation", removed: Iterable[int] = ()) -> Callable[[], None]:
+        """Check that copies of the lines of ``other`` can be added, once the lines with keys in ``removed`` are gone,
+        and return a function that adds them, with their comments"""
+        removed = set(removed)
+        lines = [(deepcopy(line), other._owner._comments.get(line._key)) for line in other]
+        for line, _ in lines:
+            if line.feature_id is not None:
+                same_name = [element for element in self._find(line.feature_id) if element._key not in removed]
+                self._check_new_line(line, same_name)
+
+        def merge() -> None:
+            new_keys: Dict[int, None] = dict()
+            for line, comments in lines:
+                self._insert_line(line, comments)
+                new_keys[line._key] = None
+            new_names = {line._name for line, _ in lines if line._name is not None}
+            declaring = [key for name in new_names for key in self._declared.get(name, ()) if key not in new_keys]
+            for key in dict.fromkeys([*new_keys, *declaring]):
+                element = self._elements[key]
+                for name in element._parents:
+                    if key not in new_keys and name not in new_names:
+                        continue
+                    descendants = self._descendant_keys([key])
+                    for parent_key in self._parent_keys_for(element, name):
+                        if parent_key not in descendants and parent_key not in element._parent_keys:
+                            self._link(parent_key, key)
+
+        return merge
 
     def set_feature_id(self, interval: "SequenceInterval", feature_id: Optional[str]) -> None:
         """Set the ``feature_id`` (the GFF3 ``ID``) of a single line, and update the ``Parent`` attributes of its
@@ -818,7 +1032,6 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         cls,
         filename: Optional[str] = None,
         string: Optional[str] = None,
-        sequence: Optional["Sequence"] = None,
     ) -> "SequenceAnnotation":
         """Read a GTF formatted file or string. Exactly one of ``filename`` or ``string`` must be given.
 
@@ -848,7 +1061,6 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         Args:
             filename (Optional[str]): GTF filename
             string (Optional[str]): GTF formatted string
-            sequence (Optional[Sequence]): Annotated sequence
 
         Returns:
             SequenceAnnotation: Sequence annotation
@@ -907,7 +1119,7 @@ class SequenceAnnotation(DirectedAcyclicGraph):
                     implied.start = min(implied.start, interval.start)
                     implied.end = max(implied.end, interval.end)
 
-        sequence_annotation = cls(sequence=sequence)
+        sequence_annotation = cls()
         sequence_annotation._gff_headers = headers
         for interval, comments in ordered:
             sequence_annotation._insert_line(interval, comments)
@@ -935,7 +1147,6 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         cls,
         filename: Optional[str] = None,
         string: Optional[str] = None,
-        sequence: Optional["Sequence"] = None,
     ) -> "SequenceAnnotation":
         """Read a GFF3 formatted file or string. Exactly one of ``filename`` or ``string`` must be given.
 
@@ -946,7 +1157,6 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         Args:
             filename (Optional[str]): GFF3 filename
             string (Optional[str]): GFF3 formatted string
-            sequence (Optional[Sequence]): Annotated sequence
 
         Returns:
             SequenceAnnotation: Sequence annotation
@@ -966,7 +1176,7 @@ class SequenceAnnotation(DirectedAcyclicGraph):
                 problems=problems,
             ),
         )
-        sequence_annotation = cls(sequence=sequence)
+        sequence_annotation = cls()
         sequence_annotation._gff_headers = headers
         for interval, comments in lines:
             sequence_annotation._insert_line(interval, comments)
@@ -988,13 +1198,6 @@ class SequenceAnnotation(DirectedAcyclicGraph):
                 if len({line._line_key() for line in lines}) > 1:
                     for line in lines:
                         problems.add("Lines sharing an ID differ in seqid, type, strand or Parent", line._line_number)
-
-    def add(self, element: "SequenceInterval") -> None:
-        super().add(element)
-        # new lines go after the comments at the end of the file
-        if self._trailing_comments:
-            self._comments[element._key] = self._trailing_comments
-            self._trailing_comments = []
 
     def pop(self, item: Union[str, "SequenceInterval"]) -> "SequenceInterval":
         interval = self._resolve(item) if not self._is_selection else item
@@ -1075,7 +1278,6 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         cls,
         filename: Optional[str] = None,
         string: Optional[str] = None,
-        sequence: Optional["Sequence"] = None,
     ) -> "SequenceAnnotation":
         """Read a json formatted file or string, as written by :meth:`to_json`: a betula ``annotation-collection``
         (https://github.com/holmrenser/betula). Exactly one of ``filename`` or ``string`` must be given.
@@ -1086,7 +1288,6 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         Args:
             filename (Optional[str]): json filename
             string (Optional[str]): json formatted string
-            sequence (Optional[Sequence]): Annotated sequence
 
         Returns:
             SequenceAnnotation: Sequence annotation
@@ -1095,7 +1296,7 @@ class SequenceAnnotation(DirectedAcyclicGraph):
             ValueError: If the json is not an annotation collection, an annotation, or a list of annotations
         """
         data = json.loads(cls._read_string(filename, string))
-        sequence_annotation = cls(sequence=sequence)
+        sequence_annotation = cls()
         if isinstance(data, dict) and "features" in data:
             sequence_annotation._gff_headers = list(data.get("headers", []))
             nodes = data["features"]
@@ -1228,6 +1429,8 @@ class SequenceInterval(DAGElement):
     _read_from_gtf = False
     _gtf_unquoted: FrozenSet[str] = frozenset()
     _gtf_reserved: Tuple[Tuple[int, str, List[str]], ...] = ()
+    # clipped at the start or end by slicing a sequence
+    _partial: Tuple[bool, bool] = (False, False)
 
     name = attribute_shortcut("Name")
     alias = attribute_shortcut("Alias")
@@ -1304,6 +1507,49 @@ class SequenceInterval(DAGElement):
             self._ids = [name] + self._ids[1:]
         else:
             self._ids = [name]
+
+    @property
+    def partial(self) -> Tuple[bool, bool]:
+        """Whether the interval was clipped at its start and at its end, in sequence coordinates, by slicing a sequence
+        (:meth:`Sequence.__getitem__`). Not written to files."""
+        return self._partial
+
+    @property
+    def sequence(self) -> str:
+        """Bases of the interval, reverse complemented on the ``-`` strand (see :attr:`SequenceAnnotation.sequence`)
+
+        Raises:
+            ValueError: If the interval belongs to no annotation, or its annotation to no collection or sequence
+            KeyError: If the sequence of the interval is not in the collection
+        """
+        if self._container is None:
+            raise ValueError(f"{self._describe()} belongs to no annotation, so it has no bases")
+        return self._container._joined([self])
+
+    def _clip(self, low: int, high: int) -> bool:
+        """Clip to the window ``low..high`` (GFF coordinates) and shift it to start at 1. ``False`` if the interval lies
+        outside it."""
+        start, end = self.start, self.end
+        if start is None or end is None:
+            return True
+        if start > high or end < low:
+            return False
+        new_start, new_end = max(start, low), min(end, high)
+        left, right = new_start - start, end - new_end
+        if left or right:
+            self._partial = (self._partial[0] or bool(left), self._partial[1] or bool(right))
+            five_prime = {"+": left, "-": right}.get(self.strand, 0)
+            if five_prime and self.interval_type == "CDS" and isinstance(self.phase, int):
+                self.phase = (self.phase - five_prime) % 3
+        self.start, self.end = new_start - low + 1, new_end - low + 1
+        return True
+
+    def _reverse_complement(self, length: int) -> None:
+        if self.start is not None and self.end is not None:
+            self.start, self.end = length - self.end + 1, length - self.start + 1
+        self.strand = {"+": "-", "-": "+"}.get(self.strand, self.strand)
+        if self._partial != (False, False):
+            self._partial = self._partial[::-1]
 
     @property
     def implied(self) -> bool:
@@ -1794,7 +2040,33 @@ class SequenceInterval(DAGElement):
         return json.dumps(self.to_dict(include_children=include_children), indent=indent)
 
 
-@dataclass(frozen=True)
+def _check_bounds(interval: "SequenceInterval", length: int) -> None:
+    start, end = interval.start, interval.end
+    if (start is not None and start < 1) or (end is not None and end > length):
+        raise ValueError(f"{interval._describe()} lies outside {interval.seqid} (length {length})")
+
+
+class _Unavailable:
+    """Annotation of a sequence that can not have one: reading it raises"""
+
+    def __init__(self, error: type, message: str) -> None:
+        self.error, self.message = error, message
+
+    def __len__(self) -> int:
+        return 0
+
+    def raise_error(self) -> None:
+        raise self.error(self.message)
+
+
+class _Deferred:
+    """Annotation of a sequence that is built when it is first read"""
+
+    def __init__(self, build: Callable[[], SequenceAnnotation], origin: Any = None) -> None:
+        self.build, self.origin = build, origin
+
+
+@dataclass(frozen=True, init=False)
 class Sequence:
     """Single biological sequence with a header. Sequences are immutable, use :meth:`replace` to get a changed copy.
     The annotation is ignored when comparing sequences.
@@ -1809,24 +2081,85 @@ class Sequence:
         >>> dna.reverse_complement.sequence
         'TGCTAGTCGATCGT'
 
+    Sequences derived from an annotated sequence (slices, reverse complements, ...) get an independent copy of its
+    annotation, with changed coordinates. Where that is not possible (a step other than 1, ``reverse`` or
+    ``complement`` alone, :meth:`translate`), deriving warns and reading :attr:`annotation` raises.
+
     Args:
         header (str): Sequence name
         sequence (str): Sequence string
         alphabet (Alphabet): Sequence alphabet. Detected from the sequence when not given (see
             :func:`guess_alphabet`). Sequences derived from this one (slices, complements, etc.) keep the alphabet.
-        annotation (Optional[SequenceAnnotation]): Annotation of the sequence. Defaults to an empty annotation.
+        annotation (Optional[SequenceAnnotation]): Annotation of the sequence, which then belongs to it. Defaults to
+            an empty annotation.
+
+    Raises:
+        ValueError: If the annotation belongs to another collection or sequence, or has intervals on another sequence
+            or outside this one
     """
 
     header: str = None
     sequence: str = field(repr=False, default=None)
     alphabet: Alphabet = None
-    annotation: Optional[SequenceAnnotation] = field(default_factory=SequenceAnnotation, repr=False, compare=False)
+    # a SequenceAnnotation, None for an empty one, or _Deferred or _Unavailable
+    _annotation: Any = field(default=None, repr=False, compare=False)
     # Guessed alphabets can be overruled by the alphabet of a collection
-    _guessed: bool = field(default=False, init=False, repr=False, compare=False)
+    _guessed: bool = field(default=False, repr=False, compare=False)
 
-    def __post_init__(self):
-        if self.alphabet is None:
-            self._set_guessed(guess_alphabet(self.sequence or ""))
+    def __init__(
+        self,
+        header: str = None,
+        sequence: str = None,
+        alphabet: Alphabet = None,
+        annotation: Optional[SequenceAnnotation] = None,
+    ) -> None:
+        object.__setattr__(self, "header", header)
+        object.__setattr__(self, "sequence", sequence)
+        object.__setattr__(self, "alphabet", alphabet)
+        object.__setattr__(self, "_guessed", False)
+        object.__setattr__(self, "_annotation", None)
+        if alphabet is None:
+            self._set_guessed(guess_alphabet(sequence or ""))
+        if annotation is not None:
+            if not isinstance(annotation, SequenceAnnotation):
+                raise TypeError(f"annotation must be a SequenceAnnotation, not {type(annotation).__name__}")
+            annotation._attach(self)
+            object.__setattr__(self, "_annotation", annotation)
+
+    @property
+    def annotation(self) -> SequenceAnnotation:
+        """Annotation of the sequence. For a sequence from a collection, the selection of the intervals of the
+        collection's annotation on this sequence.
+
+        Raises:
+            ValueError: If the sequence was derived in a way that can not keep its annotation
+            TypeError: For a sequence from a multiple sequence alignment
+        """
+        annotation = self._annotation
+        if annotation is None:
+            annotation = SequenceAnnotation()
+            annotation._attached = self
+            object.__setattr__(self, "_annotation", annotation)
+        elif isinstance(annotation, _Deferred):
+            annotation = annotation.build()
+            object.__setattr__(self, "_annotation", annotation)
+        elif isinstance(annotation, _Unavailable):
+            annotation.raise_error()
+        return annotation
+
+    def _check_intervals(self, intervals: Iterable["SequenceInterval"]) -> None:
+        for interval in intervals:
+            if interval.seqid != self.header:
+                raise ValueError(f"{interval._describe()} is on {interval.seqid}, not on {self.header}")
+            _check_bounds(interval, len(self.sequence or ""))
+
+    def _bases_of(self, seqid: str) -> str:
+        if seqid != self.header:
+            raise KeyError(seqid)
+        return self.sequence
+
+    def _alphabet_of(self) -> Alphabet:
+        return self.alphabet
 
     def _set_guessed(self, alphabet: Alphabet) -> None:
         object.__setattr__(self, "alphabet", alphabet)
@@ -1839,10 +2172,38 @@ class Sequence:
         new._set_guessed(alphabet)
         return new
 
-    def _derive(self, sequence: str) -> "Sequence":
-        """Sequence with the same header and alphabet, without annotation"""
-        new = Sequence(self.header, sequence, alphabet=self.alphabet)
-        object.__setattr__(new, "_guessed", self._guessed)
+    def _source_annotation(self) -> Any:
+        """The annotation if it has intervals, else ``None``. An unavailable annotation is returned as is."""
+        annotation = self._annotation
+        if annotation is None or isinstance(annotation, _Unavailable):
+            return annotation
+        annotation = self.annotation
+        return annotation if len(annotation) else None
+
+    def _derive(
+        self,
+        sequence: str,
+        change: Union[None, str, Callable[["SequenceInterval"], bool]] = None,
+        header: Optional[str] = None,
+        alphabet: Optional[Alphabet] = None,
+    ) -> "Sequence":
+        """Sequence with the same header and alphabet (unless given), and a copy of the annotation changed by
+        ``change``, or, if ``change`` is a string, an unavailable annotation (with a warning naming ``change``)"""
+        new = Sequence(self.header if header is None else header, sequence, alphabet=alphabet or self.alphabet)
+        if alphabet is None:
+            object.__setattr__(new, "_guessed", self._guessed)
+        source = self._source_annotation()
+        if source is None:
+            return new
+        if isinstance(source, _Unavailable):
+            object.__setattr__(new, "_annotation", source)
+        elif isinstance(change, str):
+            warn(f"The annotation of {self.header} is not kept by {change}", stacklevel=3)
+            object.__setattr__(new, "_annotation", _Unavailable(ValueError, f"{change} does not keep the annotation"))
+        else:
+            annotation = source._derived(change)
+            annotation._attached = new
+            object.__setattr__(new, "_annotation", annotation)
         return new
 
     def replace(
@@ -1852,7 +2213,8 @@ class Sequence:
         alphabet: Alphabet = UNSET,
         annotation: Optional[SequenceAnnotation] = UNSET,
     ) -> "Sequence":
-        """Copy of the sequence with some values replaced
+        """Copy of the sequence with some values replaced. Without ``annotation``, the copy gets a copy of the
+        annotation, on the new header.
 
         Examples:
             >>> s = Sequence('test_dna', 'ACGTA')
@@ -1871,19 +2233,34 @@ class Sequence:
         Raises:
             ValueError: If the length of an annotated sequence changes and no annotation is given
         """
-        arguments = dict(header=header, sequence=sequence, alphabet=alphabet, annotation=annotation)
-        changes = {key: value for key, value in arguments.items() if value is not UNSET}
-        if changes.get("annotation", UNSET) is None:
-            changes["annotation"] = SequenceAnnotation()
-        new = replace(self, **changes)
-        if annotation is UNSET and self.annotation and len(new.sequence or "") != len(self.sequence or ""):
-            raise ValueError("Changing the length of an annotated sequence requires annotation= (None to drop it)")
+        new_header = self.header if header is UNSET else header
+        new_sequence = self.sequence if sequence is UNSET else sequence
+        new_alphabet = self.alphabet if alphabet is UNSET else alphabet
+        if annotation is UNSET:
+            source = self._source_annotation()
+            if source is not None and len(new_sequence or "") != len(self.sequence or ""):
+                raise ValueError("Changing the length of an annotated sequence requires annotation= (None to drop it)")
+            new = Sequence(new_header, new_sequence, alphabet=new_alphabet)
+            if isinstance(source, _Unavailable):
+                object.__setattr__(new, "_annotation", source)
+            elif source is not None:
+
+                def move(line: "SequenceInterval") -> bool:
+                    line.seqid = new_header
+                    return True
+
+                copied = source._derived(move)
+                copied._attach(new)
+                object.__setattr__(new, "_annotation", copied)
+        else:
+            new = Sequence(new_header, new_sequence, alphabet=new_alphabet, annotation=annotation)
         if alphabet is UNSET:
             object.__setattr__(new, "_guessed", self._guessed)
         return new
 
     def __getitem__(self, key) -> "Sequence":
-        """Subset a sequence based on a key (can be int or slice)
+        """Subset a sequence based on a key (can be int or slice). Intervals are shifted, and clipped where they cross
+        the ends (see :attr:`SequenceInterval.partial`).
 
         Examples:
             >>> s = Sequence('test_dna', 'ACGTA')
@@ -1893,7 +2270,15 @@ alphabet=Alphabet(name='DNA', members='-?acgtnryswkmbdhvACGTNRYSWKMBDHV'))
             >>> len(s[2:])
             3
         """
-        return self._derive(self.sequence[key])
+        sequence = self.sequence[key]
+        if isinstance(key, slice):
+            start, stop, step = key.indices(len(self.sequence))
+            if step != 1:
+                return self._derive(sequence, "a step other than 1")
+        else:
+            start = key.__index__() % len(self.sequence)
+            stop = start + 1
+        return self._derive(sequence, lambda line: line._clip(start + 1, max(stop, start)))
 
     def __len__(self) -> int:
         """Length of the sequence
@@ -1929,30 +2314,31 @@ alphabet=Alphabet(name='DNA', members='-?acgtnryswkmbdhvACGTNRYSWKMBDHV'))
 
     @property
     def reverse(self) -> "Sequence":
-        """Reverse sequence order
+        """Reverse sequence order. Does not keep the annotation.
 
         Examples:
             >>> s = Sequence('test_dna', 'ACGTA')
             >>> s.reverse.sequence
             'ATGCA'
         """
-        return self._derive(self.sequence[::-1])
+        return self._derive(self.sequence[::-1], "reverse")
 
     @property
     def complement(self) -> "Sequence":
-        """Complement DNA sequences based on watson-crick pairing
+        """Complement DNA sequences based on watson-crick pairing. Does not keep the annotation.
 
         Examples:
             >>> s = Sequence('test_dna', 'ACGTA')
             >>> s.complement.sequence
             'TGCAT'
         """
-        return self._derive(self.alphabet.complement(self.sequence))
+        return self._derive(self.alphabet.complement(self.sequence), "complement")
 
     @property
     def reverse_complement(self) -> "Sequence":
         """Reverse sequence order and complement nucleotides vased on watson-crick pairing.
-        This is the same as accessing the reversed and then complemented sequence (in arbitrary order)
+        This is the same as accessing the reversed and then complemented sequence (in arbitrary order). Intervals move
+        to the other strand.
 
         Examples:
             >>> s = Sequence('test_dna', 'ACGTA')
@@ -1961,21 +2347,31 @@ alphabet=Alphabet(name='DNA', members='-?acgtnryswkmbdhvACGTNRYSWKMBDHV'))
             >>> s.reverse_complement.sequence == s.reverse.complement.sequence == s.complement.reverse.sequence
             True
         """
-        return self._derive(self.alphabet.complement(self.sequence[::-1]))
+        length = len(self.sequence)
 
-    @property
-    def amino_acids(self) -> "Sequence":
-        """Translate nucleotide codon triplets into amino acids
+        def flip(line: "SequenceInterval") -> bool:
+            line._reverse_complement(length)
+            return True
+
+        return self._derive(self.alphabet.complement(self.sequence[::-1]), flip)
+
+    def translate(self) -> "Sequence":
+        """Translate nucleotide codon triplets into amino acids. Does not keep the annotation.
 
         Examples:
             >>> s = Sequence('test_dna', 'ATGATGTAA')
-            >>> s.amino_acids.sequence
+            >>> s.translate().sequence
             'MM*'
+
+        Returns:
+            Sequence: Amino acid sequence
+
+        Raises:
+            TypeError: For an amino acid sequence
         """
-        if self.alphabet.name == "AminoAcid":
-            return self
-        else:
-            return Sequence(self.header, self.alphabet.translate(self.sequence), alphabet=alphabets.AminoAcid)
+        if self.alphabet.name not in ("DNA", "RNA"):
+            raise TypeError(f"Can not translate a {self.alphabet.name} sequence")
+        return self._derive(self.alphabet.translate(self.sequence), "translate", alphabet=alphabets.AminoAcid)
 
     def to_dict(self) -> Dict[str, str]:
         """Make dictionary with header and sequence elements
@@ -2199,7 +2595,9 @@ class SequenceIndex:
         collection = self.sequence_collection
         headers = collection.headers
         selected = [headers[k] for k in key]
-        return collection._copy_with((header, collection._get(header)) for header in selected)
+        return collection._copy_with(
+            ((header, collection._get(header)) for header in selected), annotation=collection._annotation_of(selected)
+        )
 
 
 class AbstractSequenceCollection(metaclass=ABCMeta):
@@ -2214,35 +2612,111 @@ class AbstractSequenceCollection(metaclass=ABCMeta):
     the alphabet raise an error, but in files they are accepted with a warning: duplicates are renamed to unique
     headers (``header_1``, ``header_2``, ...).
 
+    The collection has one :attr:`annotation`, for all its sequences: ``collection["a"].annotation`` is the selection
+    of its intervals on ``a``. Renaming a header renames the ``seqid`` of its intervals.
+
     Args:
-        sequences (Optional[Iterable[Union[Sequence, Tuple[str, str]]]]): Sequences, or (header, sequence) tuples
-        sequence_annotation (Optional[SequenceAnnotation]): Annotation of the sequences
+        sequences (Optional[Iterable[Union[Sequence, Tuple[str, str]]]]): Sequences, or (header, sequence) tuples.
+            Copies of the intervals of annotated sequences are added to the annotation.
+        annotation (Optional[SequenceAnnotation]): Annotation of the sequences, which then belongs to the collection
         alphabet (Optional[Alphabet]): Alphabet of all sequences. Guessed from the first sequences when not given.
 
     Raises:
-        ValueError: If there are duplicate headers, conflicting alphabets, or characters outside the alphabet
+        ValueError: If there are duplicate headers, conflicting alphabets, or characters outside the alphabet, or if the
+            annotation belongs to another collection or sequence, or has intervals outside their sequence
     """
+
+    # whether the collection has an annotation (alignments do not)
+    _annotated = True
 
     def __init__(
         self,
         sequences: Optional[Iterable[Union[Sequence, Tuple[str, str]]]] = None,
-        sequence_annotation: Optional["SequenceAnnotation"] = None,
+        annotation: Optional["SequenceAnnotation"] = None,
         alphabet: Optional[Alphabet] = None,
     ) -> None:
         self._alphabet = alphabet
-        self.sequence_annotation = sequence_annotation
-        records, explicit_alphabets = [], []
+        self._annotation: Any = None
+        if annotation is not None and not self._annotated:
+            raise TypeError(f"A {type(self).__name__} has no annotation")
+        records, explicit_alphabets, annotated = [], [], []
         for seq in sequences or ():
             if isinstance(seq, Sequence):
                 records.append((seq.header, seq.sequence))
                 if not seq._guessed:
                     explicit_alphabets.append(seq.alphabet)
+                if self._annotated and isinstance(seq._source_annotation(), SequenceAnnotation):
+                    annotated.append(seq._source_annotation())
             else:
                 header, sequence = seq
                 records.append((header, sequence))
         self._check_unique(header for header, _ in records)
         self._alphabet = self._check_alphabet(records, explicit_alphabets)
         self._set_all(records)
+        if self._annotated:
+            self.annotation = SequenceAnnotation() if annotation is None else annotation
+            for source in annotated:
+                self._annotation._merge(source)()
+
+    @property
+    def annotation(self) -> "SequenceAnnotation":
+        """Annotation of all sequences. Assigning an annotation makes it belong to this collection.
+
+        Raises:
+            TypeError: For a multiple sequence alignment, which has no annotation
+            ValueError: If the collection was derived in a way that can not keep the annotation; on assignment, if the
+                annotation belongs to another collection or sequence, or has intervals outside their sequence
+        """
+        self._check_annotated()
+        if isinstance(self._annotation, _Unavailable):
+            self._annotation.raise_error()
+        return self._annotation
+
+    @annotation.setter
+    def annotation(self, annotation: "SequenceAnnotation") -> None:
+        self._check_annotated()
+        if not isinstance(annotation, SequenceAnnotation):
+            raise TypeError(f"annotation must be a SequenceAnnotation, not {type(annotation).__name__}")
+        annotation._attach(self)
+        old = self._annotation
+        if isinstance(old, SequenceAnnotation) and old is not annotation:
+            old._attached = None
+        self._annotation = annotation
+
+    def _check_annotated(self) -> None:
+        if not self._annotated:
+            raise TypeError(f"A {type(self).__name__} has no annotation")
+
+    def _has(self, header: str) -> bool:
+        try:
+            self._get(header)
+        except KeyError:
+            return False
+        return True
+
+    def _check_intervals(self, intervals: Iterable["SequenceInterval"]) -> None:
+        lengths: Dict[str, Optional[int]] = dict()
+        for interval in intervals:
+            seqid = interval.seqid
+            if seqid not in lengths:
+                lengths[seqid] = len(self._get(seqid)) if isinstance(seqid, str) and self._has(seqid) else None
+            if lengths[seqid] is not None:
+                _check_bounds(interval, lengths[seqid])
+
+    def _bases_of(self, seqid: str) -> str:
+        return self._get(seqid)
+
+    def _alphabet_of(self) -> Optional[Alphabet]:
+        return self.alphabet
+
+    def _annotation_of(self, headers: Iterable[str]) -> Any:
+        """Independent copy of the intervals on some sequences, for a new collection"""
+        if not self._annotated:
+            return None
+        if isinstance(self._annotation, _Unavailable):
+            return self._annotation
+        headers = set(headers)
+        return self._annotation.filter(lambda interval: interval.seqid in headers)._derived()
 
     @abstractmethod
     def _get(self, header: str) -> str:
@@ -2340,13 +2814,43 @@ class AbstractSequenceCollection(metaclass=ABCMeta):
         collection._set_all(unique_records)
         return collection
 
-    def _copy_with(self: SequenceType, records: Iterable[Tuple[str, str]]) -> SequenceType:
-        """New collection with the same alphabet and already validated sequences"""
+    def _copy_with(
+        self: SequenceType,
+        records: Iterable[Tuple[str, str]],
+        annotation: Any = None,
+        alphabet: Optional[Alphabet] = None,
+    ) -> SequenceType:
+        """New collection with the same alphabet (unless given) and already validated sequences, and ``annotation``: a
+        SequenceAnnotation that belongs to nothing, or an unavailable annotation"""
         records = list(records)
         self._check_unique(header for header, _ in records)
-        new_collection = self.__class__(alphabet=self.alphabet)
+        new_collection = self.__class__(alphabet=alphabet or self.alphabet)
         new_collection._set_all(records)
+        if isinstance(annotation, SequenceAnnotation):
+            new_collection.annotation = annotation
+        elif annotation is not None:
+            new_collection._annotation = annotation
         return new_collection
+
+    def _transformed(
+        self: SequenceType,
+        transform: Callable[[str], str],
+        change: Union[None, str, Callable[["SequenceInterval"], bool]] = None,
+        alphabet: Optional[Alphabet] = None,
+    ) -> SequenceType:
+        """New collection with every sequence transformed, and an annotation as :meth:`Sequence._derive`"""
+        records = [(header, transform(self._get(header))) for header in self.headers]
+        annotation = None
+        if self._annotated:
+            source = self._annotation
+            if isinstance(source, _Unavailable) or not len(source):
+                annotation = source if isinstance(source, _Unavailable) else None
+            elif isinstance(change, str):
+                warn(f"The annotation is not kept by {change}", stacklevel=3)
+                annotation = _Unavailable(ValueError, f"{change} does not keep the annotation")
+            else:
+                annotation = source._derived(change)
+        return self._copy_with(records, annotation=annotation, alphabet=alphabet)
 
     @property
     def alphabet(self) -> Optional[Alphabet]:
@@ -2354,18 +2858,109 @@ class AbstractSequenceCollection(metaclass=ABCMeta):
         return self._alphabet
 
     def __getitem__(self, header: str) -> Sequence:
-        return Sequence(header, self._get(header), alphabet=self.alphabet)
+        seq = Sequence(header, self._get(header), alphabet=self.alphabet)
+        if not self._annotated:
+            annotation: Any = _Unavailable(TypeError, f"A sequence of a {type(self).__name__} has no annotation")
+        elif isinstance(self._annotation, _Unavailable):
+            annotation = self._annotation
+        else:
+            annotation = _Deferred(partial(self._annotation.select, seqid=header), origin=self)
+        object.__setattr__(seq, "_annotation", annotation)
+        return seq
+
+    def _intervals_on(self, header: str) -> List["SequenceInterval"]:
+        if not self._annotated or isinstance(self._annotation, _Unavailable):
+            return []
+        return [interval for interval in self._annotation if interval.seqid == header]
+
+    def _is_own(self, seq: Sequence) -> bool:
+        """Whether the annotation of a sequence is a selection of this collection's annotation"""
+        annotation = seq._annotation
+        if isinstance(annotation, _Deferred):
+            return annotation.origin is self
+        return isinstance(annotation, SequenceAnnotation) and annotation._owner._attached is self
 
     def __setitem__(self, header: str, seq: Union[str, Sequence]) -> None:
         explicit_alphabets = []
+        carried = None
         if isinstance(seq, Sequence):
             if seq.header != header:
                 raise ValueError(f'Cannot store a sequence with header "{seq.header}" as "{header}"')
             if not seq._guessed:
                 explicit_alphabets.append(seq.alphabet)
+            if self._annotated and not self._is_own(seq):
+                source = seq._source_annotation()
+                carried = source if isinstance(source, SequenceAnnotation) else None
             seq = seq.sequence
-        self._alphabet = self._check_alphabet([(header, seq)], explicit_alphabets)
+        alphabet = self._check_alphabet([(header, seq)], explicit_alphabets)
+        merge = None
+        if self._has(header):
+            if len(seq) != len(self._get(header)) and self._intervals_on(header):
+                raise ValueError(
+                    f"{header} has intervals, so its length can not change: use replace(header, sequence, annotation=...)"
+                )
+            if carried is not None:
+                own = [interval.to_gff_line() for interval in self._intervals_on(header)]
+                if [interval.to_gff_line() for interval in carried] != own:
+                    raise ValueError(
+                        f"The intervals of the new {header} differ from those in the collection: use "
+                        "replace(header, sequence, annotation=...) to replace them"
+                    )
+        elif carried is not None:
+            merge = self._annotation._merge(carried)
+        self._alphabet = alphabet
         self._set(header, seq)
+        if merge is not None:
+            merge()
+
+    def replace(
+        self, header: str, seq: Union[str, Sequence], annotation: Optional["SequenceAnnotation"] = UNSET
+    ) -> None:
+        """Replace a sequence and its intervals (in place)
+
+        Args:
+            header (str): Header of the sequence to replace
+            seq (Union[str, Sequence]): New sequence, with the same header
+            annotation (Optional[SequenceAnnotation]): Intervals on the new sequence, of which copies are added:
+                ``None`` for none. Defaults to the annotation of ``seq``.
+
+        Raises:
+            KeyError: If there is no sequence with this header
+            ValueError: If the header of ``seq`` differs, the sequence does not fit the alphabet, an interval is on
+                another sequence or outside the new one, an interval that stays would lose its only parent, or a new
+                interval conflicts with one that stays
+        """
+        self._get(header)
+        if annotation is not UNSET and annotation is not None and not self._annotated:
+            raise TypeError(f"A {type(self).__name__} has no annotation")
+        if isinstance(seq, Sequence) and seq.header != header:
+            raise ValueError(f'Cannot store a sequence with header "{seq.header}" as "{header}"')
+        explicit_alphabets = [seq.alphabet] if isinstance(seq, Sequence) and not seq._guessed else []
+        if annotation is UNSET:
+            source = seq.annotation if isinstance(seq, Sequence) and self._annotated else None
+        else:
+            source = annotation
+        string = seq.sequence if isinstance(seq, Sequence) else seq
+        alphabet = self._check_alphabet([(header, string)], explicit_alphabets)
+        if not self._annotated:
+            self._alphabet = alphabet
+            self._set(header, string)
+            return
+        if source is not None:
+            if not isinstance(source, SequenceAnnotation):
+                raise TypeError(f"annotation must be a SequenceAnnotation, not {type(source).__name__}")
+            for interval in source:
+                if interval.seqid != header:
+                    raise ValueError(f"{interval._describe()} is on {interval.seqid}, not on {header}")
+                _check_bounds(interval, len(string))
+        removed = [interval._key for interval in self._intervals_on(header)]
+        remove = self.annotation._remove_lines(removed)
+        merge = self._annotation._merge(source, removed) if source is not None else None
+        remove()
+        self._alphabet = alphabet
+        self._set(header, string)
+        if merge is not None:
+            merge()
 
     def __iter__(self) -> Iterable[Sequence]:
         for header in self.headers:
@@ -2380,6 +2975,9 @@ class AbstractSequenceCollection(metaclass=ABCMeta):
         records = [(header, seqs._get(header)) for seqs in (self, other) for header in seqs.headers]
         new_collection = self._copy_with(records)
         new_collection._alphabet = self.alphabet or other.alphabet
+        if self._annotated:
+            for seqs in (self, other):
+                new_collection.annotation._merge(seqs.annotation)()
         return new_collection
 
     @property
@@ -2523,6 +3121,10 @@ class AbstractSequenceCollection(metaclass=ABCMeta):
             KeyError: If there is no sequence with this header
         """
         sequence = self[header]
+        if self._annotated and not isinstance(self._annotation, _Unavailable):
+            on_header = self._annotation.select(seqid=header)
+            copied = on_header._derived() if len(on_header) else None
+            sequence = Sequence(header, sequence.sequence, alphabet=self.alphabet, annotation=copied)
         del self[header]
         return sequence
 
@@ -2543,8 +3145,8 @@ class AbstractSequenceCollection(metaclass=ABCMeta):
             raise ValueError(f'Header "{seq.header}" already exists')
 
     def modify_inplace(self, mod_func: Callable[[str, str], tuple[str, str]]) -> None:
-        """Change headers and/or sequences in place by calling ``mod_func`` on every sequence. Nothing is
-        changed if there is an error.
+        """Change headers and/or sequences in place by calling ``mod_func`` on every sequence. Intervals follow
+        renamed headers. Nothing is changed if there is an error.
 
         Examples:
             >>> seqs = SequenceCollection.from_fasta(string='>a\\nacgt\\n>b\\nggcc')
@@ -2557,18 +3159,33 @@ class AbstractSequenceCollection(metaclass=ABCMeta):
                 returns a new header and sequence string
 
         Raises:
-            ValueError: If the new headers are not unique, or a changed sequence does not fit the alphabet
+            ValueError: If the new headers are not unique, a changed sequence does not fit the alphabet, or a sequence
+                with intervals changes length
         """
-        records, changed = [], []
+        records, changed, renamed, resized = [], [], dict(), []
         for header in self.headers:
             sequence = self._get(header)
             new_header, new_sequence = mod_func(header, sequence)
             records.append((new_header, new_sequence))
             if new_sequence != sequence:
                 changed.append((new_header, new_sequence))
+            if new_header != header:
+                renamed[header] = new_header
+            if len(new_sequence) != len(sequence):
+                resized.append(header)
         self._check_unique(header for header, _ in records)
-        self._alphabet = self._check_alphabet(changed)
+        alphabet = self._check_alphabet(changed)
+        intervals = [] if not self._annotated or isinstance(self._annotation, _Unavailable) else list(self._annotation)
+        if resized:
+            annotated = {interval.seqid for interval in intervals}
+            fixed = [header for header in resized if header in annotated]
+            if fixed:
+                raise ValueError(f"Sequences with intervals can not change length: {_summarise(fixed)}")
+        self._alphabet = alphabet
         self._set_all(records)
+        for interval in intervals:
+            if interval.seqid in renamed:
+                interval.seqid = renamed[interval.seqid]
 
     def rename_inplace(self, rename_func: Callable[[str], str]) -> None:
         """Rename all headers in place by calling ``rename_func`` on every header
@@ -2577,6 +3194,47 @@ class AbstractSequenceCollection(metaclass=ABCMeta):
             rename_func (Callable[[str], str]): Function that takes a header and returns a new header
         """
         self.modify_inplace(lambda header, sequence: (rename_func(header), sequence))
+
+    @property
+    def uppercase(self: SequenceType) -> SequenceType:
+        """New collection with all sequences in uppercase, and a copy of the annotation"""
+        return self._transformed(str.upper)
+
+    @property
+    def lowercase(self: SequenceType) -> SequenceType:
+        """New collection with all sequences in lowercase, and a copy of the annotation"""
+        return self._transformed(str.lower)
+
+    @property
+    def complement(self: SequenceType) -> SequenceType:
+        """New collection with all sequences complemented (see :attr:`Sequence.complement`). Does not keep the
+        annotation."""
+        return self._transformed(lambda sequence: self.alphabet.complement(sequence), "complement")
+
+    @property
+    def reverse_complement(self: SequenceType) -> SequenceType:
+        """New collection with all sequences reverse complemented, and a copy of the annotation with intervals on the
+        other strand (see :attr:`Sequence.reverse_complement`)"""
+        lengths = {header: len(self._get(header)) for header in self.headers}
+
+        def flip(line: "SequenceInterval") -> bool:
+            if line.seqid in lengths:
+                line._reverse_complement(lengths[line.seqid])
+            return True
+
+        return self._transformed(lambda sequence: self.alphabet.complement(sequence[::-1]), flip)
+
+    def translate(self) -> "SequenceCollection":
+        """New collection with all sequences translated (see :meth:`Sequence.translate`). Does not keep the annotation.
+
+        Raises:
+            TypeError: For amino acid sequences
+        """
+        if self.alphabet is not None and self.alphabet.name not in ("DNA", "RNA"):
+            raise TypeError(f"Can not translate {self.alphabet.name} sequences")
+        return self._transformed(
+            lambda sequence: self.alphabet.translate(sequence), "translate", alphabet=alphabets.AminoAcid
+        )
 
 
 def _summarise(headers: Iterable[str], n_headers: int = 5) -> str:
@@ -2597,7 +3255,7 @@ class SequenceCollection(AbstractSequenceCollection):
 
     Args:
         sequences (Optional[Iterable[Union[Sequence, Tuple[str, str]]]]): Sequences, or (header, sequence) tuples
-        sequence_annotation (Optional[SequenceAnnotation]): Annotation of the sequences
+        annotation (Optional[SequenceAnnotation]): Annotation of the sequences, which then belongs to the collection
         alphabet (Optional[Alphabet]): Alphabet of all sequences. Guessed from the first sequences when not given.
     """
 
@@ -2662,9 +3320,12 @@ class MultipleSequenceAlignment(SequenceCollection):
 
     Args:
         sequences (Optional[Iterable[Union[Sequence, Tuple[str, str]]]]): Sequences, or (header, sequence) tuples
-        sequence_annotation (Optional[SequenceAnnotation]): Annotation of the sequences
         alphabet (Optional[Alphabet]): Alphabet of all sequences. Guessed from the first sequences when not given.
+
+    Alignments have no annotation: :attr:`annotation` raises.
     """
+
+    _annotated = False
 
     def _get(self, header: str) -> str:
         return self._collection[self._header_idx[header]].tobytes().decode()

@@ -12,7 +12,16 @@ Breaking changes to sequences and collections:
 - `guess_alphabet` has no `n_chars` argument, uses all characters, and detects RNA.
 - `complement` raises `ValueError` on characters without a complement (was `KeyError`).
 - `Sequence` is immutable, use `Sequence.replace`. Equality ignores the annotation.
-- `SequenceAnnotation(sequence=...)` no longer sets `sequence.annotation`, use `Sequence(..., annotation=...)`.
+- `SequenceAnnotation`, `from_gff`, `from_gtf` and `from_json` have no `sequence=` argument. Collections take
+  `annotation=` (was `sequence_annotation=`), and `collection.annotation` replaces `collection.sequence_annotation`.
+- An annotation belongs to one collection or `Sequence`: attaching it to a second one raises, as do intervals outside
+  their sequence. `collection["a"].annotation` is the selection of the collection's intervals on `a`.
+- `Sequence.amino_acids` is now `Sequence.translate()`, which raises for amino acid sequences.
+- Sequences derived from an annotated sequence (slices, `reverse_complement`, `uppercase`, `replace`) get an
+  independent copy of its annotation with new coordinates (they had an empty annotation). `reverse`, `complement`,
+  `translate()` and steps other than 1 warn, and their `annotation` raises.
+- Renaming headers renames the `seqid` of their intervals. A sequence with intervals can't change length through
+  `collection[header] = ...` or `modify_inplace`: use `collection.replace(header, sequence, annotation=...)`.
 - Subclasses of `AbstractSequenceCollection` implement `_get`, `_set`, `_set_all` and `__delitem__`.
 
 Breaking changes to annotations and ontologies:
@@ -59,7 +68,11 @@ Added: RNA, IUPAC nucleotide codes, amino acids `BZJUO`, `alphabet=` arguments, 
 `parse_gtf_attribute_items` and `format_gtf_attribute_items`. For annotations and ontologies: `ancestors`,
 `descendants`, `parent_ids` and `child_ids`; `set_parents` and `set_children`, which replace direct links (rewriting
 the `gene_id` and `transcript_id` of lines read from GTF, and the `is_a` and `relationship` tags of terms); `replace`,
-which puts a new element in the place of one, keeping its position, comments and links.
+which puts a new element in the place of one, keeping its position, comments and links. For annotations on
+sequences: `iv.sequence` and `selection.sequence` (the bases, joined by position and reverse complemented on `-`),
+`selection.sequences(*parts)` (a collection with one sequence per feature), `select("CDS", "exon")` by type,
+`iv.partial` (ends clipped by a slice), `collection.replace`, and `uppercase`, `lowercase`, `complement`,
+`reverse_complement` and `translate()` on collections.
 
 Fixed: GFF3 and GTF scores are written as read (`1` was written as `1.0`).
 
