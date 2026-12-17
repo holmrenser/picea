@@ -569,9 +569,9 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         >>> annotation = SequenceAnnotation.from_gff(string=gff)
         >>> len(annotation)
         4
-        >>> annotation["mRNA1"].parent
+        >>> annotation["mRNA1"].parent_ids
         ['gene1']
-        >>> [interval.feature_id for interval in annotation["gene1"].children]
+        >>> [interval.feature_id for interval in annotation["gene1"].descendants]
         ['mRNA1', 'cds1', 'cds1']
         >>> [interval.start for interval in annotation.select(feature_id="cds1")]
         [1, 61]
@@ -644,6 +644,77 @@ class SequenceAnnotation(DirectedAcyclicGraph):
         types = sorted({str(element.interval_type) for element in elements})
         if len(types) > 1:
             raise ValueError(f"{name} names intervals of several types ({', '.join(types)}), use set_feature_id")
+
+    def _lines_named(self, name: str) -> List["SequenceInterval"]:
+        lines = super()._lines_named(name)
+        types = sorted({str(line.interval_type) for line in lines})
+        if len(types) > 1:
+            raise ValueError(f"{name} names intervals of several types ({', '.join(types)}), give the interval")
+        return lines
+
+    def _same_feature(self, element: "SequenceInterval") -> List["SequenceInterval"]:
+        if element.feature_id is None:
+            return [element]
+        return [line for line in self._owner._find(element.feature_id) if line.interval_type == element.interval_type]
+
+    def _check_relink(self, element: "SequenceInterval", plan: Dict[str, List[int]]) -> None:
+        if not element._read_from_gtf:
+            return
+        # a line read from GTF names its parent by gene_id or transcript_id
+        if element.interval_type == "gene":
+            allowed: Tuple[str, ...] = ()
+        elif element.interval_type in GTF_TRANSCRIPT_TYPES:
+            allowed = ("gene",)
+        else:
+            allowed = ("gene", *GTF_TRANSCRIPT_TYPES)
+        types = {self._elements[key].interval_type for keys in plan.values() for key in keys}
+        if len(plan) > 1 or not types <= set(allowed):
+            expected = f"one parent of type {' or '.join(allowed)}" if allowed else "no parent"
+            raise ValueError(f"{element._describe()} was read from GTF, which can only give it {expected}")
+
+    def _relinked(self, elements: Dict[int, "SequenceInterval"], plans: Dict[int, Dict[str, List[int]]]) -> None:
+        for key, element in elements.items():
+            roles = dict()
+            for name, keys in plans[key].items():
+                types = tuple(dict.fromkeys(self._elements[parent_key].interval_type for parent_key in keys))
+                if not keys:
+                    if name in element._parent_types:
+                        roles[name] = element._parent_types[name]
+                elif element._read_from_gtf:
+                    roles[name] = GTF_TRANSCRIPT_TYPES if types[0] in GTF_TRANSCRIPT_TYPES else ("gene",)
+                elif len({line.interval_type for line in self._find(name)}) > 1:
+                    roles[name] = types
+            if roles or "_parent_types" in element.__dict__:
+                element._parent_types = roles
+        # stored GTF IDs follow the new links
+        for line in self._traverse(elements, "_child_keys"):
+            if line._read_from_gtf and line.interval_type != "gene":
+                if line.interval_type not in GTF_TRANSCRIPT_TYPES:
+                    line._set_gtf_id("transcript_id", line._nearest_ancestor_id(GTF_TRANSCRIPT_TYPES))
+                line._set_gtf_id("gene_id", line._nearest_ancestor_id(("gene",)))
+
+    def _check_replace(self, old: "SequenceInterval", new: "SequenceInterval") -> None:
+        same_feature = self._same_feature(old)
+        if new.feature_id != old.feature_id:
+            if len(same_feature) > 1:
+                raise ValueError(
+                    f"{old._describe()} is one line of a feature with several lines: its replacement must have the "
+                    "same feature_id, use rename to rename all lines"
+                )
+            if new.feature_id is not None:
+                self._check_name(new.feature_id)
+        elif len(same_feature) > 1:
+            columns = (new.seqid, new.interval_type, new.strand)
+            if columns != (old.seqid, old.interval_type, old.strand):
+                raise ValueError(
+                    f"{old._describe()} is one line of a feature with several lines: its replacement must have the "
+                    "same seqid, type and strand"
+                )
+
+    def _take_over(self, old: "SequenceInterval", new: "SequenceInterval") -> None:
+        new.__dict__.pop("_parent_types", None)
+        if "_parent_types" in old.__dict__:
+            new._parent_types = old._parent_types
 
     def select(self, **criteria: Any) -> "SequenceAnnotation":
         """Select the intervals that match all criteria. Every criterion is a value that must be equal.
@@ -769,7 +840,7 @@ class SequenceAnnotation(DirectedAcyclicGraph):
             >>> gene = annotation["g1"]
             >>> gene.start, gene.end, gene.implied
             (100, 400, True)
-            >>> [(interval.interval_type, interval.feature_id) for interval in gene.children]
+            >>> [(interval.interval_type, interval.feature_id) for interval in gene.descendants]
             [('transcript', 't1'), ('exon', None), ('exon', None)]
             >>> annotation.to_gtf() == gtf
             True
@@ -1230,7 +1301,7 @@ class SequenceInterval(DAGElement):
         if name is None:
             self._ids = []
         elif self._ids:
-            self._ids[0] = name
+            self._ids = [name] + self._ids[1:]
         else:
             self._ids = [name]
 
@@ -1255,13 +1326,6 @@ class SequenceInterval(DAGElement):
     def _line_key(self) -> Tuple[Any, ...]:
         """What the lines of one feature must share"""
         return (self.seqid, self.interval_type, self.strand, tuple(self._parents))
-
-    @property
-    def parent(self) -> List[str]:
-        """Names of the direct parent intervals (the GFF3 ``Parent`` attribute), including names that are not linked
-        to an interval. See :attr:`parents` for all ancestors.
-        """
-        return list(self._parents)
 
     @property
     def gff_attributes(self) -> Dict[str, List[str]]:
@@ -1290,6 +1354,25 @@ class SequenceInterval(DAGElement):
             if transcript_id is not None:
                 filled["transcript_id"] = [transcript_id]
         return {**filled, **attributes}
+
+    def _set_gtf_id(self, name: str, value: Optional[str]) -> None:
+        """Set the first value of a stored gene_id or transcript_id, or remove it. A new transcript_id goes after
+        gene_id, a new gene_id first."""
+        attributes = self._attributes
+        if value is None:
+            attributes.pop(name, None)
+        elif name in attributes:
+            if attributes[name][0] != value:
+                attributes[name] = [value] + attributes[name][1:]
+        else:
+            items = list(attributes.items())
+            position = (
+                0
+                if name == "gene_id"
+                else next((index + 1 for index, (other, _) in enumerate(items) if other == "gene_id"), 0)
+            )
+            items.insert(position, (name, [value]))
+            self._attributes = dict(items)
 
     def _nearest_ancestor_id(self, types: Tuple[str, ...]) -> Optional[str]:
         """feature_id of the nearest ancestor of one of the types, breadth first"""

@@ -1,5 +1,6 @@
 """Direct Acyclic Graphs"""
 
+from collections.abc import Iterable as IterableABC
 from collections.abc import Mapping, MutableMapping
 from copy import copy, deepcopy
 from typing import Any, Callable, Dict, Hashable, Iterable, Iterator, List, Optional, Tuple, Union
@@ -210,15 +211,40 @@ class DAGElement:
 
     @property
     def parents(self) -> "DirectedAcyclicGraph":
-        """All ancestors of this element (parents, their parents, etc.), as a selection of the graph"""
+        """Direct parents of this element, as a selection of the graph. See :attr:`ancestors` for all of them."""
+        graph = self._graph()
+        return graph._select(graph._owner._elements[key] for key in self._parent_keys)
+
+    @property
+    def children(self) -> "DirectedAcyclicGraph":
+        """Direct children of this element, as a selection of the graph. See :attr:`descendants` for all of them."""
+        graph = self._graph()
+        return graph._select(graph._owner._elements[key] for key in self._child_keys)
+
+    @property
+    def ancestors(self) -> "DirectedAcyclicGraph":
+        """All ancestors of this element (parents, their parents, etc.), depth first, as a selection of the graph"""
         graph = self._graph()
         return graph._select(graph._traverse(self._parent_keys, "_parent_keys"))
 
     @property
-    def children(self) -> "DirectedAcyclicGraph":
-        """All descendants of this element (children, their children, etc.), as a selection of the graph"""
+    def descendants(self) -> "DirectedAcyclicGraph":
+        """All descendants of this element (children, their children, etc.), depth first, as a selection of the
+        graph"""
         graph = self._graph()
         return graph._select(graph._traverse(self._child_keys, "_child_keys"))
+
+    @property
+    def parent_ids(self) -> List[str]:
+        """Names of the direct parents, as declared: including names that no element in the graph has"""
+        return list(self._parents)
+
+    @property
+    def child_ids(self) -> List[str]:
+        """Names of the direct children, each once. Unnamed children are left out."""
+        elements = self._graph()._owner._elements
+        names = (elements[key]._name for key in self._child_keys)
+        return list(dict.fromkeys(name for name in names if name is not None))
 
 
 class DirectedAcyclicGraph:
@@ -274,7 +300,7 @@ class DirectedAcyclicGraph:
     def __iter__(self) -> Iterator[DAGElement]:
         if self._is_selection:
             elements = self._owner._elements
-            return (element for key, element in self._members.items() if key in elements)
+            return (elements[key] for key in self._members if key in elements)
         return iter(list(self._elements.values()))
 
     def _find(self, name: str) -> List[DAGElement]:
@@ -610,3 +636,216 @@ class DirectedAcyclicGraph:
         for child_key, parent_keys in waiting.items():
             for key in parent_keys:
                 self._link(key, child_key)
+
+    # Relinking
+
+    def _feature_lines(self, item: Union[str, DAGElement]) -> List[DAGElement]:
+        """The lines of the element given by name or object, as one unit for links: a name means every element
+        with that name, an object must be the only element of its feature"""
+        if isinstance(item, str):
+            return self._lines_named(item)
+        element = self._resolve(item)
+        if len(self._same_feature(element)) > 1:
+            raise ValueError(
+                f"{element._describe()} is one line of a feature with several lines, use its name to act on all of them"
+            )
+        return [element]
+
+    def _lines_named(self, name: str) -> List[DAGElement]:
+        """Elements with this name, raising if there are none"""
+        elements = self._find(name)
+        if not elements:
+            raise KeyError(name)
+        return elements
+
+    def _same_feature(self, element: DAGElement) -> List[DAGElement]:
+        """Elements that are lines of the same feature as this element, itself included"""
+        return [element]
+
+    @staticmethod
+    def _check_list(items: Any, what: str) -> List[Any]:
+        if isinstance(items, (str, DAGElement)) or not isinstance(items, IterableABC):
+            raise TypeError(f"Give {what} as a list")
+        items = list(items)
+        for item in items:
+            if not isinstance(item, (str, DAGElement)):
+                raise TypeError(f"Elements are given by object or name, not {type(item).__name__}")
+        return items
+
+    def _parent_plan(self, parents: Iterable[Union[str, DAGElement]]) -> Dict[str, List[int]]:
+        """Parent names to the keys of the elements to link to"""
+        plan: Dict[str, List[int]] = dict()
+        for item in self._check_list(parents, "parents"):
+            lines = self._lines_named(item) if isinstance(item, str) else self._same_feature(self._resolve(item))
+            name = lines[0]._name
+            if name is None:
+                raise ValueError(f"{lines[0]._describe()} has no name, and a parent must have a name")
+            keys = plan.setdefault(name, [])
+            keys.extend(line._key for line in lines if line._key not in keys)
+        return plan
+
+    def _current_plan(self, element: DAGElement) -> Dict[str, List[int]]:
+        """Declared parent names of an element to the keys it is linked to"""
+        plan: Dict[str, List[int]] = {name: [] for name in element._parents}
+        for key in element._parent_keys:
+            plan[self._elements[key]._name].append(key)
+        return plan
+
+    def set_parents(self, item: Union[str, DAGElement], parents: Iterable[Union[str, DAGElement]]) -> None:
+        """Replace the direct parents of an element. Other elements are not changed.
+
+        Args:
+            item (Union[str, DAGElement]): Element, or a name, which acts on every element with that name
+            parents (Iterable[Union[str, DAGElement]]): New parents, by name or object. A name means every element
+                with that name. An empty list detaches the element.
+
+        Raises:
+            KeyError: If an element is not in the graph
+            ValueError: If a parent has no name, if a link would close a cycle, or if the element is one line of a
+                feature with several lines
+            TypeError: If parents is not a list of names and elements
+        """
+        owner = self._owner
+        lines = owner._feature_lines(item)
+        plan = owner._parent_plan(parents)
+        owner._relink({line._key: dict(plan) for line in lines})
+
+    def set_children(self, item: Union[str, DAGElement], children: Iterable[Union[str, DAGElement]]) -> None:
+        """Replace the direct children of an element. New children keep their other parents, and children that are
+        not listed lose their link to the element.
+
+        Args:
+            item (Union[str, DAGElement]): Element, or a name, which acts on every element with that name
+            children (Iterable[Union[str, DAGElement]]): New children, by name or object. A name means every element
+                with that name.
+
+        Raises:
+            KeyError: If an element is not in the graph
+            ValueError: If the element has no name, if a child would lose its only parent, if a link would close a
+                cycle, or if an element is one line of a feature with several lines
+            TypeError: If children is not a list of names and elements
+        """
+        owner = self._owner
+        parents = owner._feature_lines(item)
+        name = parents[0]._name
+        if name is None:
+            raise ValueError(f"{parents[0]._describe()} has no name, and a parent must have a name")
+        parent_keys = [parent._key for parent in parents]
+        children_by_key: Dict[int, DAGElement] = dict()
+        for child in owner._check_list(children, "children"):
+            for line in owner._feature_lines(child):
+                children_by_key[line._key] = line
+        old_keys = {key for parent in parents for key in parent._child_keys}
+        orphans = [
+            owner._elements[key]
+            for key in old_keys
+            if key not in children_by_key and set(owner._elements[key]._parent_keys) <= set(parent_keys)
+        ]
+        if orphans:
+            raise ValueError(
+                f"Would leave elements without parent: {', '.join(child._describe() for child in orphans)}"
+            )
+        changes: Dict[int, Dict[str, List[int]]] = dict()
+        for key in old_keys - set(children_by_key):
+            plan = owner._current_plan(owner._elements[key])
+            del plan[name]
+            changes[key] = plan
+        for key, child in children_by_key.items():
+            plan = owner._current_plan(child)
+            plan[name] = list(dict.fromkeys(plan.get(name, []) + parent_keys))
+            changes[key] = plan
+        owner._relink(changes)
+
+    def _relink(self, changes: Dict[int, Dict[str, List[int]]]) -> None:
+        """Give elements new declared parents and links, after validating all changes"""
+        for key, plan in changes.items():
+            self._check_cycle({parent_key for keys in plan.values() for parent_key in keys}, [key])
+            self._check_relink(self._elements[key], plan)
+        for key, plan in changes.items():
+            element = self._elements[key]
+            new_keys = list(dict.fromkeys(parent_key for keys in plan.values() for parent_key in keys))
+            old_keys = set(element._parent_keys)
+            for parent_key in old_keys - set(new_keys):
+                parent = self._elements[parent_key]
+                parent._child_keys = [child_key for child_key in parent._child_keys if child_key != key]
+            for parent_key in new_keys:
+                if parent_key not in old_keys:
+                    self._elements[parent_key]._child_keys.append(key)
+            element._parent_keys = new_keys
+            for name in set(element._parents) - set(plan):
+                self._remove_key(self._declared, name, key)
+            for name in plan:
+                if name not in element._parents:
+                    self._declared.setdefault(name, []).append(key)
+            element._parents = list(plan)
+        self._relinked({key: self._elements[key] for key in changes}, changes)
+
+    def _check_relink(self, element: DAGElement, plan: Dict[str, List[int]]) -> None:
+        """Raise if the element can not have these parents"""
+
+    def _relinked(self, elements: Dict[int, DAGElement], plans: Dict[int, Dict[str, List[int]]]) -> None:
+        """Called after elements got new parents"""
+
+    # Replacing
+
+    def _check_replace(self, old: DAGElement, new: DAGElement) -> None:
+        """Raise if ``new`` can not take the place of ``old``"""
+
+    def replace(self, item: Union[str, DAGElement], element: DAGElement) -> DAGElement:
+        """Put a new element in the place of an element, with its links, and return the old element. Selections that
+        hold the old element hold the new one.
+
+        Args:
+            item (Union[str, DAGElement]): Element, or its name
+            element (DAGElement): New element, that does not belong to a graph. It declares no parents (it gets those
+                of the old element) or the same parents.
+
+        Returns:
+            DAGElement: The old element, which keeps the names of its parents
+
+        Raises:
+            KeyError: If the element is not in the graph
+            ValueError: If several elements have the name, if the new element declares other parents, already
+                belongs to a graph, or has a name that can not be given to the old element
+            TypeError: If the new element is of the wrong type
+        """
+        owner = self._owner
+        old = owner._resolve(item)
+        owner._check_element(element)
+        if element._container is not None:
+            raise ValueError(f"{element._describe()} already belongs to a graph, add a copy (copy.deepcopy)")
+        if element._parents and set(element._parents) != set(old._parents):
+            raise ValueError(
+                f"{element._describe()} declares other parents than {old._describe()}: replace keeps the links, use "
+                "set_parents to change them"
+            )
+        owner._check_replace(old, element)
+        new_name = element._name
+        key = old._key
+        saved = dict(element.__dict__)
+        element._set_name(old._name)
+        element.__dict__.update(
+            _parents=list(old._parents),
+            _key=key,
+            _container=owner,
+            _parent_keys=old._parent_keys,
+            _child_keys=old._child_keys,
+        )
+        owner._take_over(old, element)
+        owner._elements[key] = element
+        old.__dict__.update(_container=None, _key=None, _parent_keys=[], _child_keys=[])
+        if new_name != old._name:
+            try:
+                owner._change_name([element], new_name)
+            except Exception:
+                old.__dict__.update(
+                    _key=key, _container=owner, _parent_keys=element._parent_keys, _child_keys=element._child_keys
+                )
+                owner._elements[key] = old
+                element.__dict__.clear()
+                element.__dict__.update(saved)
+                raise
+        return old
+
+    def _take_over(self, old: DAGElement, new: DAGElement) -> None:
+        """Give ``new`` the graph state of ``old`` that is not shared by all elements"""

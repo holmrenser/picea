@@ -33,6 +33,10 @@ Breaking changes to annotations and ontologies:
 - `add` links the new element to its parents and to the elements that name it as parent, and raises on unknown parents,
   cycles and taken names. `pop` takes an element or a name, and raises if a child would lose its only parent.
 - `filter`, `groupby`, `children` and `parents` return selections of the same graph; `groupby` returns a `dict`.
+- `children` and `parents` are direct (were all descendants and ancestors): use `descendants` and `ancestors`.
+  `iv.parent` is removed, use `iv.parent_ids` (or `iv["Parent"]`).
+- `ont[ID] = term` is removed, use `ont.add(term)`, which raises on a taken ID. Reading OBO still renames duplicate IDs
+  with a warning.
 - `SequenceInterval` takes `feature_id=` and `parents=` (was `ID=`, `parent=`, `children=`, `container=`).
   `OntologyTerm` has no `container=`.
 - `from_gff` and `from_gtf` have no `link_parents` argument. Unknown parents warn instead of raising, in all formats.
@@ -52,7 +56,10 @@ Breaking changes to annotations and ontologies:
 
 Added: RNA, IUPAC nucleotide codes, amino acids `BZJUO`, `alphabet=` arguments, `Sequence.replace`,
 `SequenceAnnotation.select`, `rename`, `set_feature_id` and `copy`, `Ontology.rename` and `copy`, `SequenceInterval.implied`,
-`parse_gtf_attribute_items` and `format_gtf_attribute_items`.
+`parse_gtf_attribute_items` and `format_gtf_attribute_items`. For annotations and ontologies: `ancestors`,
+`descendants`, `parent_ids` and `child_ids`; `set_parents` and `set_children`, which replace direct links (rewriting
+the `gene_id` and `transcript_id` of lines read from GTF, and the `is_a` and `relationship` tags of terms); `replace`,
+which puts a new element in the place of one, keeping its position, comments and links.
 
 Fixed: GFF3 and GTF scores are written as read (`1` was written as `1.0`).
 

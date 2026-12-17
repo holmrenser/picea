@@ -36,18 +36,19 @@ mrna = so["SO:0000234"]
 mrna["name"], mrna["def"]
 
 # %% [markdown]
-# `parents` and `children` are **transitive**: they contain all ancestors and all descendants of a term.
+# `parents` and `children` are the direct parents and children of a term; `ancestors` and `descendants` are all of them.
 
 # %%
-[(term.ID, term.name[0]) for term in mrna.parents]
+mrna.parent_ids, [(term.ID, term.name[0]) for term in mrna.ancestors]
 
 # %%
-len(mrna.children)
+len(mrna.children), len(mrna.descendants)
 
 # %% [markdown]
 # Both return a selection: an {class}`~picea.Ontology` with some of the terms of `so`, which can be filtered and
-# grouped. Terms are renamed through the ontology, with `so.rename(old, new)`.
+# grouped. Terms are renamed through the ontology, with `so.rename(old, new)`, and relinked with `so.set_parents` and
+`so.set_children`, which keep the `is_a` and `relationship` tags in step.
 
 # %%
-coding_rnas = mrna.children.filter(lambda term: "coding" in term.name[0])
+coding_rnas = mrna.descendants.filter(lambda term: "coding" in term.name[0])
 sorted(term.name[0] for term in coding_rnas)
