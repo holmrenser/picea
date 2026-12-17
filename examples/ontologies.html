@@ -296,41 +296,43 @@ acyclic graph of <a class="reference internal" href="../api/ontologies.html#pice
 </div>
 </div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">parents</span></code> and <code class="docutils literal notranslate"><span class="pre">children</span></code> are <strong>transitive</strong>: they contain all ancestors and all descendants of a term.</p>
+<p><code class="docutils literal notranslate"><span class="pre">parents</span></code> and <code class="docutils literal notranslate"><span class="pre">children</span></code> are the direct parents and children of a term; <code class="docutils literal notranslate"><span class="pre">ancestors</span></code> and <code class="docutils literal notranslate"><span class="pre">descendants</span></code> are all of them.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="p">[(</span><span class="n">term</span><span class="o">.</span><span class="n">ID</span><span class="p">,</span> <span class="n">term</span><span class="o">.</span><span class="n">name</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">for</span> <span class="n">term</span> <span class="ow">in</span> <span class="n">mrna</span><span class="o">.</span><span class="n">parents</span><span class="p">]</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">mrna</span><span class="o">.</span><span class="n">parent_ids</span><span class="p">,</span> <span class="p">[(</span><span class="n">term</span><span class="o">.</span><span class="n">ID</span><span class="p">,</span> <span class="n">term</span><span class="o">.</span><span class="n">name</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">for</span> <span class="n">term</span> <span class="ow">in</span> <span class="n">mrna</span><span class="o">.</span><span class="n">ancestors</span><span class="p">]</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[('SO:0000233', 'mature_transcript'),
- ('SO:0000673', 'transcript'),
- ('SO:0000831', 'gene_member_region'),
- ('SO:0001411', 'biological_region'),
- ('SO:0000001', 'region'),
- ('SO:0000110', 'sequence_feature')]
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(['SO:0000233'],
+ [('SO:0000233', 'mature_transcript'),
+  ('SO:0000673', 'transcript'),
+  ('SO:0000831', 'gene_member_region'),
+  ('SO:0001411', 'biological_region'),
+  ('SO:0000001', 'region'),
+  ('SO:0000110', 'sequence_feature')])
 </pre></div>
 </div>
 </div>
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="nb">len</span><span class="p">(</span><span class="n">mrna</span><span class="o">.</span><span class="n">children</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="nb">len</span><span class="p">(</span><span class="n">mrna</span><span class="o">.</span><span class="n">children</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">mrna</span><span class="o">.</span><span class="n">descendants</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>95
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(16, 95)
 </pre></div>
 </div>
 </div>
 </div>
 <p>Both return a selection: an <a class="reference internal" href="../api/ontologies.html#picea.Ontology" title="picea.Ontology"><code class="xref py py-class docutils literal notranslate"><span class="pre">Ontology</span></code></a> with some of the terms of <code class="docutils literal notranslate"><span class="pre">so</span></code>, which can be filtered and
-grouped. Terms are renamed through the ontology, with <code class="docutils literal notranslate"><span class="pre">so.rename(old,</span> <span class="pre">new)</span></code>.</p>
+grouped. Terms are renamed through the ontology, with <code class="docutils literal notranslate"><span class="pre">so.rename(old,</span> <span class="pre">new)</span></code>, and relinked with <code class="docutils literal notranslate"><span class="pre">so.set_parents</span></code> and
+<code class="docutils literal notranslate"><span class="pre">so.set_children</span></code>, which keep the <code class="docutils literal notranslate"><span class="pre">is_a</span></code> and <code class="docutils literal notranslate"><span class="pre">relationship</span></code> tags in step.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">coding_rnas</span> <span class="o">=</span> <span class="n">mrna</span><span class="o">.</span><span class="n">children</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="k">lambda</span> <span class="n">term</span><span class="p">:</span> <span class="s2">"coding"</span> <span class="ow">in</span> <span class="n">term</span><span class="o">.</span><span class="n">name</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">coding_rnas</span> <span class="o">=</span> <span class="n">mrna</span><span class="o">.</span><span class="n">descendants</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="k">lambda</span> <span class="n">term</span><span class="p">:</span> <span class="s2">"coding"</span> <span class="ow">in</span> <span class="n">term</span><span class="o">.</span><span class="n">name</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
 <span class="nb">sorted</span><span class="p">(</span><span class="n">term</span><span class="o">.</span><span class="n">name</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">term</span> <span class="ow">in</span> <span class="n">coding_rnas</span><span class="p">)</span>
 </pre></div>
 </div>

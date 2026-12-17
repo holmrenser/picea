@@ -276,7 +276,7 @@ Attributes that are predefined by GFF3 also have a lowercase shortcut, such as <
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;SequenceInterval type=gene feature_id=gene00001 loc=ctg123..1000..9000..+ at 0x7c933f2e0ad0&gt;
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;SequenceInterval type=gene feature_id=gene00001 loc=ctg123..1000..9000..+ at 0x7d791eaf97f0&gt;
 </pre></div>
 </div>
 </div>
@@ -344,7 +344,7 @@ named <code class="docutils literal notranslate"><span class="pre">x</span></cod
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;SequenceInterval type=gene feature_id=gene:MtrunA17Chr1g0184451 loc=MtrunA17Chr1..35039693..35045433..+ at 0x7c933f2239d0&gt;
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;SequenceInterval type=gene feature_id=gene:MtrunA17Chr1g0184451 loc=MtrunA17Chr1..35039693..35045433..+ at 0x7d791ea3bb10&gt;
 </pre></div>
 </div>
 </div>
@@ -397,14 +397,15 @@ named <code class="docutils literal notranslate"><span class="pre">x</span></cod
 </div>
 </div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">children</span></code> and <code class="docutils literal notranslate"><span class="pre">parents</span></code> are <strong>transitive</strong>: they contain all descendants and all ancestors of an interval.</p>
-<p><code class="docutils literal notranslate"><span class="pre">select</span></code>, <code class="docutils literal notranslate"><span class="pre">filter</span></code>, <code class="docutils literal notranslate"><span class="pre">groupby</span></code>, <code class="docutils literal notranslate"><span class="pre">children</span></code> and <code class="docutils literal notranslate"><span class="pre">parents</span></code> return <em>selections</em>: annotations that hold some of the
+<p><code class="docutils literal notranslate"><span class="pre">children</span></code> and <code class="docutils literal notranslate"><span class="pre">parents</span></code> are the direct children and parents of an interval; <code class="docutils literal notranslate"><span class="pre">descendants</span></code> and <code class="docutils literal notranslate"><span class="pre">ancestors</span></code> are all
+of them, depth first. <code class="docutils literal notranslate"><span class="pre">child_ids</span></code> and <code class="docutils literal notranslate"><span class="pre">parent_ids</span></code> are their names.</p>
+<p><code class="docutils literal notranslate"><span class="pre">select</span></code>, <code class="docutils literal notranslate"><span class="pre">filter</span></code>, <code class="docutils literal notranslate"><span class="pre">groupby</span></code> and these four return <em>selections</em>: annotations that hold some of the
 intervals of the annotation they come from. The intervals are the same objects, and selections can be selected,
 filtered and grouped again.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">gene</span> <span class="o">=</span> <span class="n">annotation</span><span class="p">[</span><span class="s2">"gene:MtrunA17Chr1g0184451"</span><span class="p">]</span>
-<span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">gene</span><span class="o">.</span><span class="n">children</span><span class="p">:</span>
+<span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">gene</span><span class="o">.</span><span class="n">descendants</span><span class="p">:</span>
     <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">child</span><span class="o">.</span><span class="n">interval_type</span><span class="si">:</span><span class="s2">16</span><span class="si">}{</span><span class="n">child</span><span class="o">.</span><span class="n">start</span><span class="si">:</span><span class="s2">&gt;10</span><span class="si">}{</span><span class="n">child</span><span class="o">.</span><span class="n">end</span><span class="si">:</span><span class="s2">&gt;10</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">child</span><span class="o">.</span><span class="n">feature_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -436,7 +437,7 @@ three_prime_UTR   35045018  35045433  three_prime_UTR:MtrunA17Chr1g0184451.16
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">cds</span> <span class="o">=</span> <span class="n">by_type</span><span class="p">[</span><span class="s2">"CDS"</span><span class="p">]</span><span class="o">.</span><span class="n">elements</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-<span class="p">[(</span><span class="n">parent</span><span class="o">.</span><span class="n">interval_type</span><span class="p">,</span> <span class="n">parent</span><span class="o">.</span><span class="n">feature_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">cds</span><span class="o">.</span><span class="n">parents</span><span class="p">]</span>
+<span class="p">[(</span><span class="n">parent</span><span class="o">.</span><span class="n">interval_type</span><span class="p">,</span> <span class="n">parent</span><span class="o">.</span><span class="n">feature_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">cds</span><span class="o">.</span><span class="n">ancestors</span><span class="p">]</span>
 </pre></div>
 </div>
 </div>
@@ -448,19 +449,19 @@ three_prime_UTR   35045018  35045433  three_prime_UTR:MtrunA17Chr1g0184451.16
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">gene</span><span class="o">.</span><span class="n">children</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="k">lambda</span> <span class="n">interval</span><span class="p">:</span> <span class="n">interval</span><span class="o">.</span><span class="n">interval_type</span><span class="p">)[</span><span class="s2">"exon"</span><span class="p">]</span><span class="o">.</span><span class="n">elements</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">gene</span><span class="o">.</span><span class="n">descendants</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="k">lambda</span> <span class="n">interval</span><span class="p">:</span> <span class="n">interval</span><span class="o">.</span><span class="n">interval_type</span><span class="p">)[</span><span class="s2">"exon"</span><span class="p">]</span><span class="o">.</span><span class="n">elements</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[&lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.1 loc=MtrunA17Chr1..35039693..35039934..+ at 0x7c933f1050f0&gt;,
- &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.2 loc=MtrunA17Chr1..35040034..35040142..+ at 0x7c933f292140&gt;,
- &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.3 loc=MtrunA17Chr1..35041155..35041277..+ at 0x7c933f2f1e50&gt;,
- &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.4 loc=MtrunA17Chr1..35042183..35042280..+ at 0x7c9374e6f7a0&gt;,
- &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.5 loc=MtrunA17Chr1..35042442..35042568..+ at 0x7c933f108670&gt;,
- &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.6 loc=MtrunA17Chr1..35043200..35043285..+ at 0x7c933f1089f0&gt;,
- &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.7 loc=MtrunA17Chr1..35044019..35044144..+ at 0x7c933f109710&gt;,
- &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.8 loc=MtrunA17Chr1..35044859..35045433..+ at 0x7c933f108f30&gt;]
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[&lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.1 loc=MtrunA17Chr1..35039693..35039934..+ at 0x7d791e919220&gt;,
+ &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.2 loc=MtrunA17Chr1..35040034..35040142..+ at 0x7d791eaaa470&gt;,
+ &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.3 loc=MtrunA17Chr1..35041155..35041277..+ at 0x7d791e90db50&gt;,
+ &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.4 loc=MtrunA17Chr1..35042183..35042280..+ at 0x7d79585577a0&gt;,
+ &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.5 loc=MtrunA17Chr1..35042442..35042568..+ at 0x7d791e91c9f0&gt;,
+ &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.6 loc=MtrunA17Chr1..35043200..35043285..+ at 0x7d791e91ce50&gt;,
+ &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.7 loc=MtrunA17Chr1..35044019..35044144..+ at 0x7d791e91d9b0&gt;,
+ &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.8 loc=MtrunA17Chr1..35044859..35045433..+ at 0x7d791e91d1d0&gt;]
 </pre></div>
 </div>
 </div>
@@ -495,8 +496,9 @@ A child is linked to every line of its parent.</p>
 <h2>Editing<a class="headerlink" href="#editing" title="Link to this heading">¶</a></h2>
 <p>Attributes are edited on the interval. Names and links are part of the annotation, and are edited through it:
 <code class="docutils literal notranslate"><span class="pre">rename</span></code> renames all lines of a feature and updates the <code class="docutils literal notranslate"><span class="pre">Parent</span></code> attributes of its children, <code class="docutils literal notranslate"><span class="pre">set_feature_id</span></code> names a
-single line, and <code class="docutils literal notranslate"><span class="pre">add</span></code> and <code class="docutils literal notranslate"><span class="pre">pop</span></code> add and remove intervals. Every edit is checked, and changes nothing if it fails.
-<code class="docutils literal notranslate"><span class="pre">copy</span></code> makes an independent copy to edit.</p>
+single line, <code class="docutils literal notranslate"><span class="pre">set_parents</span></code> and <code class="docutils literal notranslate"><span class="pre">set_children</span></code> replace links, <code class="docutils literal notranslate"><span class="pre">replace</span></code> puts a new interval in the place of one
+(keeping its links), and <code class="docutils literal notranslate"><span class="pre">add</span></code> and <code class="docutils literal notranslate"><span class="pre">pop</span></code> add and remove intervals. Every edit is checked, and changes nothing if it
+fails. <code class="docutils literal notranslate"><span class="pre">copy</span></code> makes an independent copy to edit.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">edited</span> <span class="o">=</span> <span class="n">small</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
@@ -516,6 +518,25 @@ ctg1	.	CDS	1	30	.	+	0	ID=protein1;Parent=mRNA1
 ctg1	.	CDS	61	90	.	+	0	ID=protein1;Parent=mRNA1
 ctg1	.	polypeptide	1	90	.	+	.	ID=polypeptide1;Derives_from=cds1
 ctg1	.	five_prime_UTR	91	99	.	.	.	ID=utr1;Parent=mRNA1
+</pre></div>
+</div>
+</div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="p">(</span><span class="n">polypeptide</span><span class="p">,)</span> <span class="o">=</span> <span class="n">edited</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">interval_type</span><span class="o">=</span><span class="s2">"polypeptide"</span><span class="p">)</span>
+<span class="n">edited</span><span class="o">.</span><span class="n">set_parents</span><span class="p">(</span><span class="n">polypeptide</span><span class="p">,</span> <span class="p">[</span><span class="s2">"protein1"</span><span class="p">])</span>
+<span class="n">edited</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"utr1"</span><span class="p">,</span> <span class="n">SequenceInterval</span><span class="p">(</span><span class="n">feature_id</span><span class="o">=</span><span class="s2">"utr1"</span><span class="p">,</span> <span class="n">seqid</span><span class="o">=</span><span class="s2">"ctg1"</span><span class="p">,</span> <span class="n">interval_type</span><span class="o">=</span><span class="s2">"five_prime_UTR"</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mi">91</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="mi">95</span><span class="p">))</span>
+<span class="p">[(</span><span class="n">interval</span><span class="o">.</span><span class="n">feature_id</span><span class="p">,</span> <span class="n">interval</span><span class="o">.</span><span class="n">parent_ids</span><span class="p">)</span> <span class="k">for</span> <span class="n">interval</span> <span class="ow">in</span> <span class="n">edited</span><span class="p">]</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[('mRNA1', []),
+ ('protein1', ['mRNA1']),
+ ('protein1', ['mRNA1']),
+ ('polypeptide1', ['protein1']),
+ ('utr1', ['mRNA1'])]
 </pre></div>
 </div>
 </div>
@@ -635,7 +656,7 @@ GTF, lines get a <code class="docutils literal notranslate"><span class="pre">ge
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">from_gtf</span> <span class="o">=</span> <span class="n">SequenceAnnotation</span><span class="o">.</span><span class="n">from_gtf</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="n">gtf</span><span class="p">)</span>
-<span class="p">[(</span><span class="n">interval</span><span class="o">.</span><span class="n">interval_type</span><span class="p">,</span> <span class="n">interval</span><span class="o">.</span><span class="n">feature_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">interval</span> <span class="ow">in</span> <span class="n">from_gtf</span><span class="p">[</span><span class="s2">"gene:MtrunA17Chr1g0184451"</span><span class="p">]</span><span class="o">.</span><span class="n">children</span><span class="p">][:</span><span class="mi">4</span><span class="p">]</span>
+<span class="p">[(</span><span class="n">interval</span><span class="o">.</span><span class="n">interval_type</span><span class="p">,</span> <span class="n">interval</span><span class="o">.</span><span class="n">feature_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">interval</span> <span class="ow">in</span> <span class="n">from_gtf</span><span class="p">[</span><span class="s2">"gene:MtrunA17Chr1g0184451"</span><span class="p">]</span><span class="o">.</span><span class="n">descendants</span><span class="p">][:</span><span class="mi">4</span><span class="p">]</span>
 </pre></div>
 </div>
 </div>

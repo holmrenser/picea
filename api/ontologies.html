@@ -432,6 +432,83 @@ their parents, unless another element has that name.</p>
 </dl>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="picea.Ontology.replace">
+<span class="sig-name descname"><span class="pre">replace</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">item</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">element</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.Ontology.replace" title="Link to this definition">¶</a></dt>
+<dd><p>Put a new element in the place of an element, with its links, and return the old element. Selections that
+hold the old element hold the new one.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>item</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>DAGElement</em><em>]</em>) – Element, or its name</p></li>
+<li><p><strong>element</strong> (<em>DAGElement</em>) – New element, that does not belong to a graph. It declares no parents (it gets those
+of the old element) or the same parents.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The old element, which keeps the names of its parents</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>DAGElement</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If the element is not in the graph</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If several elements have the name, if the new element declares other parents, already
+    belongs to a graph, or has a name that can not be given to the old element</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – If the new element is of the wrong type</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="picea.Ontology.set_children">
+<span class="sig-name descname"><span class="pre">set_children</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">item</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">children</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.Ontology.set_children" title="Link to this definition">¶</a></dt>
+<dd><p>Replace the direct children of an element. New children keep their other parents, and children that are
+not listed lose their link to the element.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>item</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>DAGElement</em><em>]</em>) – Element, or a name, which acts on every element with that name</p></li>
+<li><p><strong>children</strong> (<em>Iterable</em><em>[</em><em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>DAGElement</em><em>]</em><em>]</em>) – New children, by name or object. A name means every element
+with that name.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If an element is not in the graph</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the element has no name, if a child would lose its only parent, if a link would close a
+    cycle, or if an element is one line of a feature with several lines</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – If children is not a list of names and elements</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="picea.Ontology.set_parents">
+<span class="sig-name descname"><span class="pre">set_parents</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">item</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parents</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#picea.Ontology.set_parents" title="Link to this definition">¶</a></dt>
+<dd><p>Replace the direct parents of an element. Other elements are not changed.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>item</strong> (<em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>DAGElement</em><em>]</em>) – Element, or a name, which acts on every element with that name</p></li>
+<li><p><strong>parents</strong> (<em>Iterable</em><em>[</em><em>Union</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>DAGElement</em><em>]</em><em>]</em>) – New parents, by name or object. A name means every element
+with that name. An empty list detaches the element.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If an element is not in the graph</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If a parent has no name, if a link would close a cycle, or if the element is one line of a
+    feature with several lines</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – If parents is not a list of names and elements</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class">
@@ -462,21 +539,51 @@ are read-only.</p>
 </dd></dl>
 
 <dl class="py property">
+<dt class="sig sig-object py" id="picea.OntologyTerm.ancestors">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ancestors</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DirectedAcyclicGraph</span></span><a class="headerlink" href="#picea.OntologyTerm.ancestors" title="Link to this definition">¶</a></dt>
+<dd><p>All ancestors of this element (parents, their parents, etc.), depth first, as a selection of the graph</p>
+</dd></dl>
+
+<dl class="py property">
 <dt class="sig sig-object py" id="picea.OntologyTerm.attributes">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">attributes</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Attributes</span></span><a class="headerlink" href="#picea.OntologyTerm.attributes" title="Link to this definition">¶</a></dt>
 <dd><p>Attributes of the element, with exact names</p>
 </dd></dl>
 
 <dl class="py property">
+<dt class="sig sig-object py" id="picea.OntologyTerm.child_ids">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">child_ids</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.OntologyTerm.child_ids" title="Link to this definition">¶</a></dt>
+<dd><p>Names of the direct children, each once. Unnamed children are left out.</p>
+</dd></dl>
+
+<dl class="py property">
 <dt class="sig sig-object py" id="picea.OntologyTerm.children">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">children</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DirectedAcyclicGraph</span></span><a class="headerlink" href="#picea.OntologyTerm.children" title="Link to this definition">¶</a></dt>
-<dd><p>All descendants of this element (children, their children, etc.), as a selection of the graph</p>
+<dd><p>Direct children of this element, as a selection of the graph. See <a class="reference internal" href="#picea.OntologyTerm.descendants" title="picea.OntologyTerm.descendants"><code class="xref py py-attr docutils literal notranslate"><span class="pre">descendants</span></code></a> for all of them.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="picea.OntologyTerm.descendants">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">descendants</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DirectedAcyclicGraph</span></span><a class="headerlink" href="#picea.OntologyTerm.descendants" title="Link to this definition">¶</a></dt>
+<dd><p>All descendants of this element (children, their children, etc.), depth first, as a selection of the
+graph</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="picea.OntologyTerm.parent_ids">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">parent_ids</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" title="(in Python v3.15)"><span class="pre">List</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#picea.OntologyTerm.parent_ids" title="Link to this definition">¶</a></dt>
+<dd><p>including names that no element in the graph has</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Names of the direct parents, as declared</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="picea.OntologyTerm.parents">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">parents</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DirectedAcyclicGraph</span></span><a class="headerlink" href="#picea.OntologyTerm.parents" title="Link to this definition">¶</a></dt>
-<dd><p>All ancestors of this element (parents, their parents, etc.), as a selection of the graph</p>
+<dd><p>Direct parents of this element, as a selection of the graph. See <a class="reference internal" href="#picea.OntologyTerm.ancestors" title="picea.OntologyTerm.ancestors"><code class="xref py py-attr docutils literal notranslate"><span class="pre">ancestors</span></code></a> for all of them.</p>
 </dd></dl>
 
 </dd></dl>
@@ -548,13 +655,20 @@ are read-only.</p>
 <li><a class="reference internal" href="#picea.Ontology.groupby"><code class="docutils literal notranslate"><span class="pre">Ontology.groupby()</span></code></a></li>
 <li><a class="reference internal" href="#picea.Ontology.pop"><code class="docutils literal notranslate"><span class="pre">Ontology.pop()</span></code></a></li>
 <li><a class="reference internal" href="#picea.Ontology.rename"><code class="docutils literal notranslate"><span class="pre">Ontology.rename()</span></code></a></li>
+<li><a class="reference internal" href="#picea.Ontology.replace"><code class="docutils literal notranslate"><span class="pre">Ontology.replace()</span></code></a></li>
+<li><a class="reference internal" href="#picea.Ontology.set_children"><code class="docutils literal notranslate"><span class="pre">Ontology.set_children()</span></code></a></li>
+<li><a class="reference internal" href="#picea.Ontology.set_parents"><code class="docutils literal notranslate"><span class="pre">Ontology.set_parents()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#picea.OntologyTerm"><code class="docutils literal notranslate"><span class="pre">OntologyTerm</span></code></a><ul>
 <li><a class="reference internal" href="#picea.OntologyTerm.name"><code class="docutils literal notranslate"><span class="pre">OntologyTerm.name</span></code></a></li>
 <li><a class="reference internal" href="#picea.OntologyTerm.ID"><code class="docutils literal notranslate"><span class="pre">OntologyTerm.ID</span></code></a></li>
+<li><a class="reference internal" href="#picea.OntologyTerm.ancestors"><code class="docutils literal notranslate"><span class="pre">OntologyTerm.ancestors</span></code></a></li>
 <li><a class="reference internal" href="#picea.OntologyTerm.attributes"><code class="docutils literal notranslate"><span class="pre">OntologyTerm.attributes</span></code></a></li>
+<li><a class="reference internal" href="#picea.OntologyTerm.child_ids"><code class="docutils literal notranslate"><span class="pre">OntologyTerm.child_ids</span></code></a></li>
 <li><a class="reference internal" href="#picea.OntologyTerm.children"><code class="docutils literal notranslate"><span class="pre">OntologyTerm.children</span></code></a></li>
+<li><a class="reference internal" href="#picea.OntologyTerm.descendants"><code class="docutils literal notranslate"><span class="pre">OntologyTerm.descendants</span></code></a></li>
+<li><a class="reference internal" href="#picea.OntologyTerm.parent_ids"><code class="docutils literal notranslate"><span class="pre">OntologyTerm.parent_ids</span></code></a></li>
 <li><a class="reference internal" href="#picea.OntologyTerm.parents"><code class="docutils literal notranslate"><span class="pre">OntologyTerm.parents</span></code></a></li>
 </ul>
 </li>

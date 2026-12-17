@@ -70,23 +70,24 @@ long_exons = annotation.filter(
 [(exon.feature_id, exon.end - exon.start) for exon in long_exons]
 
 # %% [markdown]
-# `children` and `parents` are **transitive**: they contain all descendants and all ancestors of an interval.
+# `children` and `parents` are the direct children and parents of an interval; `descendants` and `ancestors` are all
+# of them, depth first. `child_ids` and `parent_ids` are their names.
 #
-# `select`, `filter`, `groupby`, `children` and `parents` return *selections*: annotations that hold some of the
+# `select`, `filter`, `groupby` and these four return *selections*: annotations that hold some of the
 # intervals of the annotation they come from. The intervals are the same objects, and selections can be selected,
 # filtered and grouped again.
 
 # %%
 gene = annotation["gene:MtrunA17Chr1g0184451"]
-for child in gene.children:
+for child in gene.descendants:
     print(f"{child.interval_type:16}{child.start:>10}{child.end:>10}  {child.feature_id}")
 
 # %%
 cds = by_type["CDS"].elements[0]
-[(parent.interval_type, parent.feature_id) for parent in cds.parents]
+[(parent.interval_type, parent.feature_id) for parent in cds.ancestors]
 
 # %%
-gene.children.groupby(lambda interval: interval.interval_type)["exon"].elements
+gene.descendants.groupby(lambda interval: interval.interval_type)["exon"].elements
 
 # %% [markdown]
 # ## Features with several lines
@@ -110,8 +111,9 @@ small = SequenceAnnotation.from_gff(string=gff)
 #
 # Attributes are edited on the interval. Names and links are part of the annotation, and are edited through it:
 # `rename` renames all lines of a feature and updates the `Parent` attributes of its children, `set_feature_id` names a
-# single line, and `add` and `pop` add and remove intervals. Every edit is checked, and changes nothing if it fails.
-# `copy` makes an independent copy to edit.
+# single line, `set_parents` and `set_children` replace links, `replace` puts a new interval in the place of one
+# (keeping its links), and `add` and `pop` add and remove intervals. Every edit is checked, and changes nothing if it
+# fails. `copy` makes an independent copy to edit.
 
 # %%
 edited = small.copy()
@@ -122,6 +124,12 @@ edited.add(
     SequenceInterval(feature_id="utr1", seqid="ctg1", interval_type="five_prime_UTR", start=91, end=99, parents="mRNA1")
 )
 print(edited.to_gff())
+
+# %%
+(polypeptide,) = edited.select(interval_type="polypeptide")
+edited.set_parents(polypeptide, ["protein1"])
+edited.replace("utr1", SequenceInterval(feature_id="utr1", seqid="ctg1", interval_type="five_prime_UTR", start=91, end=95))
+[(interval.feature_id, interval.parent_ids) for interval in edited]
 
 # %%
 try:
@@ -172,7 +180,7 @@ print("\n".join(gtf.split("\n")[:3]))
 
 # %%
 from_gtf = SequenceAnnotation.from_gtf(string=gtf)
-[(interval.interval_type, interval.feature_id) for interval in from_gtf["gene:MtrunA17Chr1g0184451"].children][:4]
+[(interval.interval_type, interval.feature_id) for interval in from_gtf["gene:MtrunA17Chr1g0184451"].descendants][:4]
 
 # %% [markdown]
 # Reading GTF keeps comments and the quoting of values, so `to_gtf` writes the file as it was read. A gene or
