@@ -1,10 +1,16 @@
 import warnings
 from collections import defaultdict
 from itertools import groupby
-from typing import Any, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from .dag import DAGElement, DirectedAcyclicGraph, attribute_shortcut
 from .sequence import FileProblems
+
+
+def _reference(value: str, position: int) -> Optional[str]:
+    """Word of an is_a or relationship value, before the ``!`` comment"""
+    words = value.partition("!")[0].split()
+    return words[position] if len(words) > position else None
 
 
 class OntologyTerm(DAGElement):
@@ -102,12 +108,6 @@ class Ontology(DirectedAcyclicGraph):
             warnings.warn(f"Accessed GO term by alt ID {ID}, returning main GO term with ID {alt_id}")
         return term
 
-    def __setitem__(self, ID: str, term: OntologyTerm) -> None:
-        """Add a term with this ID. A taken ID is made unique (``ID_1``, ``ID_2``, ...) with a warning."""
-        self._check_owner("add to")
-        term._ID = self._unique_ID(ID)
-        self.add(term)
-
     def _unique_ID(self, ID: str) -> str:
         if ID not in self._names:
             return ID
@@ -118,6 +118,41 @@ class Ontology(DirectedAcyclicGraph):
             modifier += 1
             new_ID = f"{ID}_{modifier}"
         return new_ID
+
+    def _relinked(self, elements: Dict[int, OntologyTerm], plans: Dict[int, Dict[str, List[int]]]) -> None:
+        # is_a and part_of values follow the parents: a kept parent keeps its relationship, a new one is is_a
+        for term in elements.values():
+            parents = term._parents
+            attributes = term._attributes
+            is_a = [value for value in attributes.get("is_a", []) if _reference(value, 0) in parents]
+            relationship = [
+                value
+                for value in attributes.get("relationship", [])
+                if _reference(value, 0) != "part_of" or _reference(value, 1) in parents
+            ]
+            covered = {_reference(value, 0) for value in is_a} | {
+                _reference(value, 1) for value in relationship if _reference(value, 0) == "part_of"
+            }
+            for parent in parents:
+                if parent not in covered:
+                    keys = self._names.get(parent)
+                    names = self._elements[keys[0]]._attributes.get("name") if keys else None
+                    is_a.append(f"{parent} ! {names[0]}" if names else parent)
+            for name, values in (("is_a", is_a), ("relationship", relationship)):
+                if values:
+                    attributes[name] = values
+                else:
+                    attributes.pop(name, None)
+
+    def _check_replace(self, old: OntologyTerm, new: OntologyTerm) -> None:
+        if new.ID != old.ID:
+            raise ValueError(f"The replacement of {old.ID} must have the same ID, not {new.ID}: use rename")
+
+    def _take_over(self, old: OntologyTerm, new: OntologyTerm) -> None:
+        for name in ("is_a", "relationship"):
+            new._attributes.pop(name, None)
+            if name in old._attributes:
+                new._attributes[name] = list(old._attributes[name])
 
     def _check_element(self, element: Any) -> None:
         if not isinstance(element, OntologyTerm):

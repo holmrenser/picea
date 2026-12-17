@@ -102,13 +102,13 @@ class GtfReadTests(TestCase):
     def test_types_stay_as_written(self):
         ann = gtf_quietly(ENSEMBL)
         self.assertEqual(ann["T1"].interval_type, "transcript")
-        self.assertEqual(ann["T1"].parent, ["G1"])
+        self.assertEqual(ann["T1"].parent_ids, ["G1"])
 
     def test_links(self):
         ann = gtf_quietly(ENSEMBL)
         self.assertEqual(len(ann["T1"].children), 3)
         self.assertEqual(len(ann["T2"].children), 1)
-        self.assertEqual(len(ann["G1"].children), 6)
+        self.assertEqual(len(ann["G1"].descendants), 6)
 
     def test_no_ids_are_invented(self):
         ann = gtf_quietly(IMPLIED)
@@ -122,7 +122,7 @@ class GtfReadTests(TestCase):
     def test_line_without_gene_id(self):
         ann = gtf_quietly(gtf('note "x";', interval_type="repeat_region"))
         (interval,) = ann
-        self.assertEqual((interval.feature_id, interval.parent, interval.implied), (None, [], False))
+        self.assertEqual((interval.feature_id, interval.parent_ids, interval.implied), (None, [], False))
 
     def test_equal_gene_and_transcript_ids(self):
         ann = gtf_quietly(EQUAL_IDS)
@@ -141,7 +141,7 @@ class GtfReadTests(TestCase):
         ann = gtf_quietly(EQUAL_IDS)
         ann.set_feature_id(one(ann, feature_id="g", interval_type="gene"), "g_gene")
         self.assertEqual(ann["g"].interval_type, "transcript")
-        self.assertEqual(ann["g"].parent, ["g_gene"])
+        self.assertEqual(ann["g"].parent_ids, ["g_gene"])
         self.assertEqual(len(ann["g"].children), 2)
         self.assertEqual(ann["g_gene"]["gene_id"], ["g_gene"])
         self.assertIn("ID=g;Parent=g_gene", ann.to_gff())
@@ -175,8 +175,8 @@ class ImpliedTests(TestCase):
         )
         self.assertEqual((self.ann["g1"].start, self.ann["g1"].end), (50, 400))
         self.assertEqual((self.ann["t1"].start, self.ann["t1"].end), (100, 400))
-        self.assertEqual(self.ann["t2"].parent, ["g1"])
-        self.assertEqual(len(self.ann["g1"].children), 6)
+        self.assertEqual(self.ann["t2"].parent_ids, ["g1"])
+        self.assertEqual(len(self.ann["g1"].descendants), 6)
 
     def test_read_only(self):
         with self.assertRaises(AttributeError):
@@ -247,7 +247,7 @@ class GtfRoundTripTests(TestCase):
         # attributes shows the graph: the exon has no ID, and its parent is its transcript
         self.assertNotIn("ID", exon.attributes)
         self.assertEqual(exon["Parent"], ("t",))
-        self.assertEqual(exon.parent, ["t"])
+        self.assertEqual(exon.parent_ids, ["t"])
         self.assertEqual(ann.to_gtf(), string)
         with self.assertRaisesRegex(ValueError, "ID"):
             ann.to_gff()

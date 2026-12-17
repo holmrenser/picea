@@ -108,7 +108,7 @@ class MultiLineFeatureTests(TestCase):
         gff = row("ID=c", start=1, end=5) + row("ID=c", start=7, end=9) + row("ID=x;Parent=c", "exon")
         ann = read_quietly(gff)
         self.assertEqual(len(ann["x"].parents), 2)
-        self.assertEqual(ann["x"].parent, ["c"])
+        self.assertEqual(ann["x"].parent_ids, ["c"])
         self.assertEqual(ann.to_gff(), gff)
 
     def test_duplicate_id_and_real_suffix(self):
@@ -150,7 +150,7 @@ class MalformedGffTests(TestCase):
     def test_unknown_parent(self):
         ann, messages = self.assert_round_trip(row("ID=a") + row("ID=b;Parent=a,x", "exon"))
         self.assertRegex(messages[0], "Parent")
-        self.assertEqual(ann["b"].parent, ["a", "x"])
+        self.assertEqual(ann["b"].parent_ids, ["a", "x"])
         self.assertEqual(ids(ann["b"].parents), ["a"])
 
     def test_cycle(self):
@@ -158,7 +158,7 @@ class MalformedGffTests(TestCase):
         self.assertRegex(messages[0], "cycle")
         self.assertEqual(ids(ann["a"].parents), ["b"])
         self.assertEqual(ids(ann["b"].parents), [])
-        self.assertEqual(ann["b"].parent, ["a"])
+        self.assertEqual(ann["b"].parent_ids, ["a"])
 
     def test_self_parent(self):
         ann, _ = self.assert_round_trip(row("ID=a;Parent=a"))
@@ -259,7 +259,7 @@ class ItemAssignmentTests(TestCase):
         with self.assertRaises(AttributeError):
             ann["g"].feature_id = "x"
         with self.assertRaises(AttributeError):
-            ann["t1"].parent = ["t2"]
+            ann["t1"].parent_ids = ["t2"]
 
 
 class SelectTests(TestCase):
@@ -287,8 +287,8 @@ class RenameTests(TestCase):
         ann = read_quietly(MODEL)
         ann.rename("t1", "transcript1")
         self.assertNotIn("t1", ann)
-        self.assertEqual(ann["e1"].parent, ["transcript1"])
-        self.assertEqual(ann["e2"].parent, ["transcript1", "t2"])
+        self.assertEqual(ann["e1"].parent_ids, ["transcript1"])
+        self.assertEqual(ann["e2"].parent_ids, ["transcript1", "t2"])
         self.assertEqual(ids(ann["transcript1"].children), ["e1", "e2", None])
         self.assertEqual(ann.to_gff(), MODEL.replace("t1", "transcript1"))
 
@@ -350,7 +350,7 @@ class SetFeatureIdTests(TestCase):
 
     def test_rename_a_line(self):
         self.ann.set_feature_id(self.ann["t2"], "x")
-        self.assertEqual(self.ann["e2"].parent, ["t1", "x"])
+        self.assertEqual(self.ann["e2"].parent_ids, ["t1", "x"])
 
     def test_unname_a_leaf(self):
         e1 = self.ann["e1"]
@@ -381,8 +381,8 @@ class SetFeatureIdTests(TestCase):
         gene = ann.select(feature_id="s", interval_type="gene").elements[0]
         mrna = ann.select(feature_id="s", interval_type="mRNA").elements[0]
         ann.set_feature_id(mrna, "t")
-        self.assertEqual(mrna.parent, ["s"])
-        self.assertEqual(ann["e"].parent, ["s", "t"])
+        self.assertEqual(mrna.parent_ids, ["s"])
+        self.assertEqual(ann["e"].parent_ids, ["s", "t"])
         self.assertEqual(ids(gene.children), ["t", "e"])
 
     def test_element_of_another_annotation_raises(self):
@@ -456,8 +456,8 @@ class PopTests(TestCase):
         self.ann.pop("e1")
         self.ann.pop(self.ann.select(feature_id=None).elements[0])
         self.ann.pop("t1")
-        self.assertEqual(self.ann["e2"].parent, ["t2"])
-        self.assertEqual(ids(self.ann["g"].children), ["t2", "e2"])
+        self.assertEqual(self.ann["e2"].parent_ids, ["t2"])
+        self.assertEqual(ids(self.ann["g"].descendants), ["t2", "e2"])
 
     def test_pop_raises(self):
         ann = read_quietly(CANONICAL)
@@ -480,7 +480,7 @@ class SelectionTests(TestCase):
         self.assertIs(self.ann["g"].children["t1"], self.ann["t1"])
 
     def test_chaining(self):
-        exons = self.ann["g"].children.select(interval_type="exon").filter(lambda iv: iv.start > 1)
+        exons = self.ann["g"].descendants.select(interval_type="exon").filter(lambda iv: iv.start > 1)
         self.assertEqual(ids(exons), ["e2", None])
 
     def test_edits_go_to_the_owner(self):
@@ -544,7 +544,7 @@ class CopyTests(TestCase):
     def test_deepcopy_of_element_is_detached(self):
         ann = read_quietly(MODEL)
         new = deepcopy(ann["e1"])
-        self.assertEqual(new.parent, ["t1"])
+        self.assertEqual(new.parent_ids, ["t1"])
         ann.add(new)
         self.assertEqual(len(ann.select(feature_id="e1")), 2)
 
