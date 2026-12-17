@@ -35,6 +35,7 @@ dev = [
     "coverage[toml]>=7.5.3",
     "coveralls>=4.0.1",
     "ruff>=0.4.5",
+    "betula-schema",
 ]
 docs = [
     "sphinx>=8",
@@ -53,6 +54,9 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-root = ""
+
+[tool.uv.sources]
+betula-schema = { git = "https://github.com/holmrenser/betula", subdirectory = "bindings/python", rev = "main" }
 
 [tool.pytest.ini_options]
 minversion = "7.0"

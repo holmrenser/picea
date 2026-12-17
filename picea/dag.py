@@ -411,7 +411,7 @@ class DirectedAcyclicGraph:
         cycle are not linked."""
         for element in self._elements.values():
             for parent in element._parents:
-                parent_keys = self._names.get(parent)
+                parent_keys = self._parent_keys_for(element, parent)
                 if not parent_keys:
                     problems.add(f"Unknown {self._parent_label}, not linked", element._line_number)
                     continue
@@ -423,6 +423,14 @@ class DirectedAcyclicGraph:
                     self._link(parent_key, element._key)
 
     _parent_label = "parent"
+
+    def _may_link(self, parent: DAGElement, child: DAGElement, name: str) -> bool:
+        """Whether ``child``, which names ``name`` as parent, can be linked to ``parent``, an element with that name"""
+        return True
+
+    def _parent_keys_for(self, element: DAGElement, name: str) -> List[int]:
+        """Keys of the elements that ``element`` is linked to when it names ``name`` as parent"""
+        return [key for key in self._names.get(name, ()) if self._may_link(self._elements[key], element, name)]
 
     def _link(self, parent_key: int, child_key: int) -> None:
         self._elements[child_key]._parent_keys.append(parent_key)
@@ -466,11 +474,15 @@ class DirectedAcyclicGraph:
         self._check_new_line(element, same_name)
         parent_keys = []
         for parent in element._parents:
-            keys = self._names.get(parent)
+            keys = self._parent_keys_for(element, parent)
             if not keys:
                 raise KeyError(f"Parent {parent} does not exist")
             parent_keys.extend(keys)
-        child_keys = list(self._declared.get(name, ())) if name is not None else []
+        child_keys = (
+            [key for key in self._declared.get(name, ()) if self._may_link(element, self._elements[key], name)]
+            if name is not None
+            else []
+        )
         self._check_cycle(parent_keys, child_keys)
         self._insert(element)
         for parent_key in parent_keys:
@@ -566,7 +578,13 @@ class DirectedAcyclicGraph:
         if new is None and children:
             raise ValueError(f"{elements[0]._describe()} has children, and a parent must have a name")
         linked = {child._key for child in children}
-        waiting = [key for key in self._declared.get(new, ()) if key not in linked] if new is not None else []
+        # elements that name new as parent, and are now linked to the renamed elements
+        waiting = {
+            child_key: [element._key for element in elements if self._may_link(element, self._elements[child_key], new)]
+            for child_key in (self._declared.get(new, ()) if new is not None else ())
+            if child_key not in linked
+        }
+        waiting = {child_key: parent_keys for child_key, parent_keys in waiting.items() if parent_keys}
         self._check_cycle(keys, waiting)
 
         for element in elements:
@@ -589,6 +607,6 @@ class DirectedAcyclicGraph:
                 self._remove_key(self._declared, old, child._key)
                 if not had_new:
                     self._declared.setdefault(new, []).append(child._key)
-        for child_key in waiting:
-            for key in keys:
+        for child_key, parent_keys in waiting.items():
+            for key in parent_keys:
                 self._link(key, child_key)

@@ -163,7 +163,7 @@ class AnnotationBugfixTests(TestCase):
         ann = SequenceAnnotation.from_gtf(string=self.gtf)
         groups = ann.groupby(lambda interval: interval.interval_type)
         self.assertEqual(
-            {key: len(value) for key, value in groups.items()}, {"gene": 1, "mRNA": 2, "exon": 3, "CDS": 1}
+            {key: len(value) for key, value in groups.items()}, {"gene": 1, "transcript": 2, "exon": 3, "CDS": 1}
         )
         gene = ann["g1"]
         self.assertEqual((gene.start, gene.end), (50, 400))
@@ -176,16 +176,13 @@ class AnnotationBugfixTests(TestCase):
         ann = SequenceAnnotation.from_gtf(string=self.full_gtf)
         self.assertEqual(len(ann), 4)
         self.assertEqual(ann["g1"]["gene_name"], ["G1"])
-        self.assertEqual(ann["t1"].interval_type, "mRNA")
-        self.assertEqual([child.feature_id for child in ann["t1"].children], ["t1.exon_0", "t1.exon_1"])
+        self.assertEqual(ann["t1"].interval_type, "transcript")
+        self.assertEqual([child.feature_id for child in ann["t1"].children], [None, None])
+        self.assertEqual(ann.to_gtf(), self.full_gtf)
 
     def test_gtf_round_trip(self):
         ann = SequenceAnnotation.from_gtf(string=self.gtf)
-        ann2 = SequenceAnnotation.from_gtf(string=ann.to_gtf())
-        self.assertEqual(
-            sorted(interval.feature_id for interval in ann), sorted(interval.feature_id for interval in ann2)
-        )
-        self.assertEqual(ann2.to_gtf(), ann.to_gtf())
+        self.assertEqual(ann.to_gtf(), self.gtf)
 
     def test_gtf_from_gff(self):
         ann = SequenceAnnotation.from_gff(string=self.gff3)
@@ -206,7 +203,8 @@ class AnnotationBugfixTests(TestCase):
     def test_json_include_children(self):
         ann = SequenceAnnotation.from_gff(string=self.gff3)
         gene_dict = ann["g1"].to_dict(include_children=True)
-        self.assertEqual([child["ID"] for child in gene_dict["children"]], ["t1", "e1", "e2"])
+        (transcript,) = gene_dict["children"]
+        self.assertEqual([child["ID"] for child in transcript["children"]], ["e1", "e2"])
         ann2 = SequenceAnnotation.from_json(string=f"[{ann['g1'].to_json(include_children=True)}]")
         self.assertEqual(len(ann2["g1"].children), 3)
 
@@ -222,5 +220,6 @@ class AnnotationBugfixTests(TestCase):
         ann = SequenceAnnotation.from_gff(string=gff3)
         ann2 = SequenceAnnotation.from_gtf(string=ann.to_gtf())
         self.assertEqual(len(ann2), 5)
-        self.assertEqual(ann2["repeat_region_0"].parent, [])
+        (repeat_region,) = ann2.select(interval_type="repeat_region")
+        self.assertEqual((repeat_region.feature_id, repeat_region.parent), (None, []))
         self.assertEqual(len(ann2["g1"].children), 3)

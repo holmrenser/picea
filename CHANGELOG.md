@@ -37,9 +37,24 @@ Breaking changes to annotations and ontologies:
   `OntologyTerm` has no `container=`.
 - `from_gff` and `from_gtf` have no `link_parents` argument. Unknown parents warn instead of raising, in all formats.
 - `to_gff` writes the comments and directives that were read, in place.
+- GTF: genes are named by `gene_id`, transcripts and mRNAs by `transcript_id`, and other lines are unnamed (no more
+  `t1.exon_0` or `repeat_region_0`). `transcript` lines stay `transcript` (were `mRNA`). Genes and transcripts that
+  have no line are marked `iv.implied`, and `to_gtf` leaves them out. A gene and a transcript may share an ID.
+- `to_gtf` writes lines read from GTF as they were read (comments, quoting such as `level 2;`, attributes named `ID` or
+  `Parent`), and ends with a newline. Other lines get only `gene_id` and `transcript_id` from their links, no
+  `<type>_id` for other types. `to_gff` raises where `Parent=` would be ambiguous.
+- `rename` and `set_feature_id` update stored `gene_id` and `transcript_id` values equal to the old name.
+- json follows the betula `annotation-collection` schema: `to_json` writes an object with `headers`, nested `features`
+  and `trailing_comments`. Unnamed lines have no `ID` (was `null`). `iv.to_dict(include_children=True)` nests each
+  descendant once under its parent (was a flat list of all descendants). `to_json` raises for lines betula can't hold,
+  such as an invalid strand. json keeps lines in nesting order: GFF3 → json → GFF3 moves a line that sits between the
+  lines of another tree (such as a repeat in a gene) to after that tree. Sorting by position restores a sorted file.
 
 Added: RNA, IUPAC nucleotide codes, amino acids `BZJUO`, `alphabet=` arguments, `Sequence.replace`,
-`SequenceAnnotation.select`, `rename`, `set_feature_id` and `copy`, `Ontology.rename` and `copy`.
+`SequenceAnnotation.select`, `rename`, `set_feature_id` and `copy`, `Ontology.rename` and `copy`, `SequenceInterval.implied`,
+`parse_gtf_attribute_items` and `format_gtf_attribute_items`.
+
+Fixed: GFF3 and GTF scores are written as read (`1` was written as `1.0`).
 
 Fixed: fasta records without sequence are kept with a warning. They used to take the sequence of the next record, or
 raise an error at the end of a file.
