@@ -138,11 +138,33 @@ except ValueError as error:
 gene.to_gff_line()
 
 # %%
-print(gene.to_json(indent=2))
+print(gene.to_json(indent=2)[:300])
 
 # %% [markdown]
-# GTF files have no interval IDs or `Parent` attributes: intervals are linked by their `gene_id` and `transcript_id`
-# attributes instead. Reading GTF recreates the gene model.
+# `annotation.to_json()` writes the whole annotation, with its header and comments, as a
+# [betula](https://github.com/holmrenser/betula) `annotation-collection`: every line once, nested under its parent.
+# Reading it back gives the same json, but GFF3 or GTF written from it has its lines in nesting order, which is not
+# always file order. Here the repeat region, which has no parent, sat between the exons of the gene, and moves to after
+# the whole gene (with any comments before it). The file is sorted by position, so sorting the output by position again
+# gives the original order back; only lines with the same start in different trees can't be told apart this way.
+
+# %%
+from_json = SequenceAnnotation.from_json(string=annotation.to_json())
+from_json.to_json() == annotation.to_json(), [interval.interval_type for interval in from_json][-2:]
+
+
+# %%
+def by_position(gff):
+    lines = [line for line in gff.splitlines() if not line.startswith("#")]
+    return sorted(lines, key=lambda line: (line.split("\t")[0], int(line.split("\t")[3])))
+
+
+from_json.to_gff() == annotation.to_gff(), by_position(from_json.to_gff()) == by_position(annotation.to_gff())
+
+# %% [markdown]
+# GTF files have no `ID` or `Parent` attributes: lines are linked by their `gene_id` and `transcript_id` attributes
+# instead. Genes and transcripts are named by these IDs; other lines are unnamed. When a GFF3 annotation is written as
+# GTF, lines get a `gene_id` and `transcript_id` from their links.
 
 # %%
 gtf = annotation.to_gtf()
@@ -151,3 +173,12 @@ print("\n".join(gtf.split("\n")[:3]))
 # %%
 from_gtf = SequenceAnnotation.from_gtf(string=gtf)
 [(interval.interval_type, interval.feature_id) for interval in from_gtf["gene:MtrunA17Chr1g0184451"].children][:4]
+
+# %% [markdown]
+# Reading GTF keeps comments and the quoting of values, so `to_gtf` writes the file as it was read. A gene or
+# transcript that has no line of its own is created from its lines, and marked `implied`: `to_gtf` leaves it out.
+
+# %%
+exons = 'ctg1\tsrc\texon\t100\t200\t.\t+\t.\tgene_id "g1"; transcript_id "t1"; exon_number 1;\n'
+implied = SequenceAnnotation.from_gtf(string=exons)
+[(interval.interval_type, interval.feature_id, interval.implied) for interval in implied], implied.to_gtf() == exons
