@@ -45,7 +45,7 @@ Sequence("peptide", "MKVLAAGIVGLL").alphabet.name
 dna.reverse_complement.sequence
 
 # %%
-dna.amino_acids.sequence
+dna.translate().sequence
 
 # %%
 dna[:12].lowercase.sequence

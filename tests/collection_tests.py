@@ -294,7 +294,7 @@ class AlphabetTests(TestCase):
             alphabets.AminoAcid.complement("MK")
 
     def test_rna_translation(self):
-        self.assertEqual(Sequence("r", "AUGACUUAA").amino_acids.sequence, "MT*")
+        self.assertEqual(Sequence("r", "AUGACUUAA").translate().sequence, "MT*")
         self.assertEqual(alphabets.DNA.translate("ACR"), "X")
 
     def test_nexus_datatype(self):
@@ -325,13 +325,11 @@ class FrozenSequenceTests(TestCase):
 
     def test_replace_annotation(self):
         seq = Sequence("a", "ACGT", annotation=self.annotation)
-        self.assertIs(seq.replace(sequence="TTTT").annotation, self.annotation)
+        same_length = seq.replace(sequence="TTTT").annotation
+        self.assertIsNot(same_length, self.annotation)
+        self.assertEqual(len(same_length), 1)
         with self.assertRaises(ValueError):
             seq.replace(sequence="TT")
         self.assertEqual(len(seq.replace(sequence="TT", annotation=None).annotation), 0)
         other = SequenceAnnotation()
         self.assertIs(seq.replace(sequence="TT", annotation=other).annotation, other)
-
-    def test_annotation_sequence_link(self):
-        seq = Sequence("a", "ACGT")
-        self.assertIs(SequenceAnnotation(sequence=seq).sequence, seq)

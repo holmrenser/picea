@@ -24,6 +24,12 @@ picea: small pure-Python library of bioinformatics data structures: sequences, a
   nested nodes, each line once under its first linked parent; nesting gives the link when reading.
 - **Selections.** `select`/`filter`/`groupby`/`.children`/`.parents` return a shallow copy of the owning graph with `_owner` set and `_members` (key → element). They hold the same element objects (looked up by key, so `replace` shows through); name/link edits forward to the owner, `add`/`pop`/`copy` raise. `.children`/`.parents` are direct, `.ancestors`/`.descendants` transitive.
 - **Attributes have their own namespace.** GFF column 9 attributes and OBO tags live in `element.attributes` (`DAGElement`): exact names, list values, `element["x"]` as shorthand. Graph state (`ID`, `Parent`, `id`, `is_a`, `relationship`) is read-only there, and column names are reserved in `[]`. Predefined attributes have shortcuts (`iv.name`). Assigning undeclared Python attributes raises.
+- **Annotations on sequences.** An annotation has one owner (`_attached`): a collection or a `Sequence`, which
+  answers `_check_intervals`, `_bases_of` and `_alphabet_of`. `coll["a"].annotation` is a selection on `seqid`, built
+  when read (`_Deferred`). Derived sequences and collections get copies made by `SequenceAnnotation._derived(change)`
+  (per-line `_clip` / `_reverse_complement`, dropping links to left-out lines with a warning); derivations that can't
+  keep it store `_Unavailable`, which raises on read. Collection edits that touch intervals validate with
+  `_remove_lines` / `_merge` before applying. Alignments have no annotation (`_annotated = False`).
 - **Tree = recursive dataclass node** (`name`, `length`, `children`). The parser sets `parent`, `depth`, `ID` and `cumulative_length`, which are not dataclass fields. `ID` is the parse-order index used by `iloc` and as the layout key. Equality is structural, so nodes are unhashable.
 
 ## Working here

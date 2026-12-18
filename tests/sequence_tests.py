@@ -167,7 +167,7 @@ class SequenceBugfixTests(TestCase):
         protein = Sequence("p", "MACGTACGT")
         self.assertEqual(protein[1:].alphabet, alphabets.AminoAcid)
         self.assertEqual(protein.reverse.alphabet, alphabets.AminoAcid)
-        self.assertEqual(Sequence("d", "ATGGCC").amino_acids.alphabet, alphabets.AminoAcid)
+        self.assertEqual(Sequence("d", "ATGGCC").translate().alphabet, alphabets.AminoAcid)
 
     def test_deepcopy_alphabet(self):
         self.assertEqual(deepcopy(alphabets.DNA), alphabets.DNA)
