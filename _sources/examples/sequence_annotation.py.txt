@@ -138,6 +138,75 @@ except ValueError as error:
     print(error)
 
 # %% [markdown]
+# ## Annotations on sequences
+#
+# A sequence collection has one annotation for all its sequences, and `collection["chr1"].annotation` is the
+# selection of its intervals on `chr1`. Intervals then have bases: `.sequence` is the string of an interval, or of the
+# lines of a selection joined by position, reverse complemented on the `-` strand. `.sequences("CDS")` gives a
+# collection with one sequence per feature, joining its children of that type, which reads like the task: here, the
+# proteins of all mRNAs.
+
+# %%
+from picea import SequenceCollection
+
+genome_gff = (
+    "chr1\t.\tgene\t1\t21\t.\t+\t.\tID=gene1\n"
+    "chr1\t.\tmRNA\t1\t21\t.\t+\t.\tID=mRNA1;Parent=gene1\n"
+    "chr1\t.\tCDS\t1\t9\t.\t+\t0\tID=cds1;Parent=mRNA1\n"
+    "chr1\t.\tCDS\t13\t21\t.\t+\t0\tID=cds1;Parent=mRNA1\n"
+    "chr1\t.\tgene\t25\t33\t.\t-\t.\tID=gene2\n"
+    "chr1\t.\tmRNA\t25\t33\t.\t-\t.\tID=mRNA2;Parent=gene2\n"
+    "chr1\t.\tCDS\t25\t33\t.\t-\t0\tID=cds2;Parent=mRNA2\n"
+)
+genome = SequenceCollection(
+    [("chr1", "ATGAAACCCGGGTTTAAATAGCCCTTACCCCATCCC")], annotation=SequenceAnnotation.from_gff(string=genome_gff)
+)
+mRNA1 = genome.annotation["mRNA1"]
+mRNA1.sequence, mRNA1.children.select("CDS").sequence
+
+# %%
+proteins = genome.annotation.select("mRNA").sequences("CDS").translate()
+print(proteins.to_fasta())
+
+# %% [markdown]
+# A simple check of every gene model: does the CDS translate to a protein with a start codon, a stop codon, and no
+# stop codons in between?
+
+# %%
+{
+    protein.header: protein.sequence.startswith("M") and protein.sequence.endswith("*") and "*" not in protein.sequence[:-1]
+    for protein in proteins
+}
+
+# %% [markdown]
+# Sequences derived from an annotated sequence get their own copy of the annotation, with new coordinates. A slice
+# shifts the intervals and clips those that cross its ends (`partial` says which ends were clipped, and the phase of a
+# clipped CDS is updated); a reverse complement moves them to the other strand. Derivations that can't keep the
+# annotation, such as `translate()`, warn, and their `annotation` raises.
+
+# %%
+part = genome["chr1"][4:30]
+[(interval.feature_id, interval.start, interval.end, interval.phase, interval.partial) for interval in part.annotation.select("CDS")]
+
+# %%
+flipped = genome["chr1"].reverse_complement
+[(interval.feature_id, interval.start, interval.end, interval.strand) for interval in flipped.annotation.select("gene")]
+
+# %% [markdown]
+# Renaming a sequence renames the `seqid` of its intervals. A sequence with intervals can't change length by
+# assignment; `replace` replaces a sequence together with its intervals.
+
+# %%
+genome.rename_inplace(lambda header: header.replace("chr", "Chr"))
+{interval.seqid for interval in genome.annotation}
+
+# %%
+try:
+    genome["Chr1"] = "ACGT"
+except ValueError as error:
+    print(error)
+
+# %% [markdown]
 # ## Output
 #
 # Intervals and annotations can be written to GFF3, GTF, and json.

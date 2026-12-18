@@ -276,7 +276,7 @@ Attributes that are predefined by GFF3 also have a lowercase shortcut, such as <
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;SequenceInterval type=gene feature_id=gene00001 loc=ctg123..1000..9000..+ at 0x7d791eaf97f0&gt;
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;SequenceInterval type=gene feature_id=gene00001 loc=ctg123..1000..9000..+ at 0x7f8114de97f0&gt;
 </pre></div>
 </div>
 </div>
@@ -344,7 +344,7 @@ named <code class="docutils literal notranslate"><span class="pre">x</span></cod
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;SequenceInterval type=gene feature_id=gene:MtrunA17Chr1g0184451 loc=MtrunA17Chr1..35039693..35045433..+ at 0x7d791ea3bb10&gt;
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;SequenceInterval type=gene feature_id=gene:MtrunA17Chr1g0184451 loc=MtrunA17Chr1..35039693..35045433..+ at 0x7f81448e60d0&gt;
 </pre></div>
 </div>
 </div>
@@ -454,14 +454,14 @@ three_prime_UTR   35045018  35045433  three_prime_UTR:MtrunA17Chr1g0184451.16
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[&lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.1 loc=MtrunA17Chr1..35039693..35039934..+ at 0x7d791e919220&gt;,
- &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.2 loc=MtrunA17Chr1..35040034..35040142..+ at 0x7d791eaaa470&gt;,
- &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.3 loc=MtrunA17Chr1..35041155..35041277..+ at 0x7d791e90db50&gt;,
- &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.4 loc=MtrunA17Chr1..35042183..35042280..+ at 0x7d79585577a0&gt;,
- &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.5 loc=MtrunA17Chr1..35042442..35042568..+ at 0x7d791e91c9f0&gt;,
- &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.6 loc=MtrunA17Chr1..35043200..35043285..+ at 0x7d791e91ce50&gt;,
- &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.7 loc=MtrunA17Chr1..35044019..35044144..+ at 0x7d791e91d9b0&gt;,
- &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.8 loc=MtrunA17Chr1..35044859..35045433..+ at 0x7d791e91d1d0&gt;]
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[&lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.1 loc=MtrunA17Chr1..35039693..35039934..+ at 0x7f8114c08fc0&gt;,
+ &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.2 loc=MtrunA17Chr1..35040034..35040142..+ at 0x7f8114d9a470&gt;,
+ &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.3 loc=MtrunA17Chr1..35041155..35041277..+ at 0x7f8114df4150&gt;,
+ &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.4 loc=MtrunA17Chr1..35042183..35042280..+ at 0x7f8114c0c6e0&gt;,
+ &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.5 loc=MtrunA17Chr1..35042442..35042568..+ at 0x7f8114c14e50&gt;,
+ &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.6 loc=MtrunA17Chr1..35043200..35043285..+ at 0x7f8114c15710&gt;,
+ &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.7 loc=MtrunA17Chr1..35044019..35044144..+ at 0x7f8114c152b0&gt;,
+ &lt;SequenceInterval type=exon feature_id=exon:MtrunA17Chr1g0184451.8 loc=MtrunA17Chr1..35044859..35045433..+ at 0x7f8114c14c90&gt;]
 </pre></div>
 </div>
 </div>
@@ -552,6 +552,136 @@ ctg1	.	five_prime_UTR	91	99	.	.	.	ID=utr1;Parent=mRNA1
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Would leave elements without parent: protein1, protein1, utr1
+</pre></div>
+</div>
+</div>
+</div>
+</section>
+<section id="annotations-on-sequences">
+<h2>Annotations on sequences<a class="headerlink" href="#annotations-on-sequences" title="Link to this heading">¶</a></h2>
+<p>A sequence collection has one annotation for all its sequences, and <code class="docutils literal notranslate"><span class="pre">collection[&quot;chr1&quot;].annotation</span></code> is the
+selection of its intervals on <code class="docutils literal notranslate"><span class="pre">chr1</span></code>. Intervals then have bases: <code class="docutils literal notranslate"><span class="pre">.sequence</span></code> is the string of an interval, or of the
+lines of a selection joined by position, reverse complemented on the <code class="docutils literal notranslate"><span class="pre">-</span></code> strand. <code class="docutils literal notranslate"><span class="pre">.sequences(&quot;CDS&quot;)</span></code> gives a
+collection with one sequence per feature, joining its children of that type, which reads like the task: here, the
+proteins of all mRNAs.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">picea</span><span class="w"> </span><span class="kn">import</span> <span class="n">SequenceCollection</span>
+
+<span class="n">genome_gff</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"chr1</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">gene</span><span class="se">\t</span><span class="s2">1</span><span class="se">\t</span><span class="s2">21</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">+</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">ID=gene1</span><span class="se">\n</span><span class="s2">"</span>
+    <span class="s2">"chr1</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">mRNA</span><span class="se">\t</span><span class="s2">1</span><span class="se">\t</span><span class="s2">21</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">+</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">ID=mRNA1;Parent=gene1</span><span class="se">\n</span><span class="s2">"</span>
+    <span class="s2">"chr1</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">CDS</span><span class="se">\t</span><span class="s2">1</span><span class="se">\t</span><span class="s2">9</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">+</span><span class="se">\t</span><span class="s2">0</span><span class="se">\t</span><span class="s2">ID=cds1;Parent=mRNA1</span><span class="se">\n</span><span class="s2">"</span>
+    <span class="s2">"chr1</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">CDS</span><span class="se">\t</span><span class="s2">13</span><span class="se">\t</span><span class="s2">21</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">+</span><span class="se">\t</span><span class="s2">0</span><span class="se">\t</span><span class="s2">ID=cds1;Parent=mRNA1</span><span class="se">\n</span><span class="s2">"</span>
+    <span class="s2">"chr1</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">gene</span><span class="se">\t</span><span class="s2">25</span><span class="se">\t</span><span class="s2">33</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">-</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">ID=gene2</span><span class="se">\n</span><span class="s2">"</span>
+    <span class="s2">"chr1</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">mRNA</span><span class="se">\t</span><span class="s2">25</span><span class="se">\t</span><span class="s2">33</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">-</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">ID=mRNA2;Parent=gene2</span><span class="se">\n</span><span class="s2">"</span>
+    <span class="s2">"chr1</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">CDS</span><span class="se">\t</span><span class="s2">25</span><span class="se">\t</span><span class="s2">33</span><span class="se">\t</span><span class="s2">.</span><span class="se">\t</span><span class="s2">-</span><span class="se">\t</span><span class="s2">0</span><span class="se">\t</span><span class="s2">ID=cds2;Parent=mRNA2</span><span class="se">\n</span><span class="s2">"</span>
+<span class="p">)</span>
+<span class="n">genome</span> <span class="o">=</span> <span class="n">SequenceCollection</span><span class="p">(</span>
+    <span class="p">[(</span><span class="s2">"chr1"</span><span class="p">,</span> <span class="s2">"ATGAAACCCGGGTTTAAATAGCCCTTACCCCATCCC"</span><span class="p">)],</span> <span class="n">annotation</span><span class="o">=</span><span class="n">SequenceAnnotation</span><span class="o">.</span><span class="n">from_gff</span><span class="p">(</span><span class="n">string</span><span class="o">=</span><span class="n">genome_gff</span><span class="p">)</span>
+<span class="p">)</span>
+<span class="n">mRNA1</span> <span class="o">=</span> <span class="n">genome</span><span class="o">.</span><span class="n">annotation</span><span class="p">[</span><span class="s2">"mRNA1"</span><span class="p">]</span>
+<span class="n">mRNA1</span><span class="o">.</span><span class="n">sequence</span><span class="p">,</span> <span class="n">mRNA1</span><span class="o">.</span><span class="n">children</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">"CDS"</span><span class="p">)</span><span class="o">.</span><span class="n">sequence</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>('ATGAAACCCGGGTTTAAATAG', 'ATGAAACCCTTTAAATAG')
+</pre></div>
+</div>
+</div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">proteins</span> <span class="o">=</span> <span class="n">genome</span><span class="o">.</span><span class="n">annotation</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">"mRNA"</span><span class="p">)</span><span class="o">.</span><span class="n">sequences</span><span class="p">(</span><span class="s2">"CDS"</span><span class="p">)</span><span class="o">.</span><span class="n">translate</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">proteins</span><span class="o">.</span><span class="n">to_fasta</span><span class="p">())</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&gt;mRNA1
+MKPFK*
+&gt;mRNA2
+MG*
+</pre></div>
+</div>
+</div>
+</div>
+<p>A simple check of every gene model: does the CDS translate to a protein with a start codon, a stop codon, and no
+stop codons in between?</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+    <span class="n">protein</span><span class="o">.</span><span class="n">header</span><span class="p">:</span> <span class="n">protein</span><span class="o">.</span><span class="n">sequence</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"M"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">protein</span><span class="o">.</span><span class="n">sequence</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"*"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">protein</span><span class="o">.</span><span class="n">sequence</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">protein</span> <span class="ow">in</span> <span class="n">proteins</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>{'mRNA1': True, 'mRNA2': True}
+</pre></div>
+</div>
+</div>
+</div>
+<p>Sequences derived from an annotated sequence get their own copy of the annotation, with new coordinates. A slice
+shifts the intervals and clips those that cross its ends (<code class="docutils literal notranslate"><span class="pre">partial</span></code> says which ends were clipped, and the phase of a
+clipped CDS is updated); a reverse complement moves them to the other strand. Derivations that can’t keep the
+annotation, such as <code class="docutils literal notranslate"><span class="pre">translate()</span></code>, warn, and their <code class="docutils literal notranslate"><span class="pre">annotation</span></code> raises.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">part</span> <span class="o">=</span> <span class="n">genome</span><span class="p">[</span><span class="s2">"chr1"</span><span class="p">][</span><span class="mi">4</span><span class="p">:</span><span class="mi">30</span><span class="p">]</span>
+<span class="p">[(</span><span class="n">interval</span><span class="o">.</span><span class="n">feature_id</span><span class="p">,</span> <span class="n">interval</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">interval</span><span class="o">.</span><span class="n">end</span><span class="p">,</span> <span class="n">interval</span><span class="o">.</span><span class="n">phase</span><span class="p">,</span> <span class="n">interval</span><span class="o">.</span><span class="n">partial</span><span class="p">)</span> <span class="k">for</span> <span class="n">interval</span> <span class="ow">in</span> <span class="n">part</span><span class="o">.</span><span class="n">annotation</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">"CDS"</span><span class="p">)]</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[('cds1', 1, 5, 2, (True, False)),
+ ('cds1', 9, 17, 0, (False, False)),
+ ('cds2', 21, 26, 0, (False, True))]
+</pre></div>
+</div>
+</div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">flipped</span> <span class="o">=</span> <span class="n">genome</span><span class="p">[</span><span class="s2">"chr1"</span><span class="p">]</span><span class="o">.</span><span class="n">reverse_complement</span>
+<span class="p">[(</span><span class="n">interval</span><span class="o">.</span><span class="n">feature_id</span><span class="p">,</span> <span class="n">interval</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">interval</span><span class="o">.</span><span class="n">end</span><span class="p">,</span> <span class="n">interval</span><span class="o">.</span><span class="n">strand</span><span class="p">)</span> <span class="k">for</span> <span class="n">interval</span> <span class="ow">in</span> <span class="n">flipped</span><span class="o">.</span><span class="n">annotation</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="s2">"gene"</span><span class="p">)]</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[('gene1', 16, 36, '-'), ('gene2', 4, 12, '+')]
+</pre></div>
+</div>
+</div>
+</div>
+<p>Renaming a sequence renames the <code class="docutils literal notranslate"><span class="pre">seqid</span></code> of its intervals. A sequence with intervals can’t change length by
+assignment; <code class="docutils literal notranslate"><span class="pre">replace</span></code> replaces a sequence together with its intervals.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">genome</span><span class="o">.</span><span class="n">rename_inplace</span><span class="p">(</span><span class="k">lambda</span> <span class="n">header</span><span class="p">:</span> <span class="n">header</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"chr"</span><span class="p">,</span> <span class="s2">"Chr"</span><span class="p">))</span>
+<span class="p">{</span><span class="n">interval</span><span class="o">.</span><span class="n">seqid</span> <span class="k">for</span> <span class="n">interval</span> <span class="ow">in</span> <span class="n">genome</span><span class="o">.</span><span class="n">annotation</span><span class="p">}</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>{'Chr1'}
+</pre></div>
+</div>
+</div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">try</span><span class="p">:</span>
+    <span class="n">genome</span><span class="p">[</span><span class="s2">"Chr1"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"ACGT"</span>
+<span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Chr1 has intervals, so its length can not change: use replace(header, sequence, annotation=...)
 </pre></div>
 </div>
 </div>
@@ -749,6 +879,7 @@ transcript that has no line of its own is created from its lines, and marked <co
 <li><a class="reference internal" href="#gene-models">Gene models</a></li>
 <li><a class="reference internal" href="#features-with-several-lines">Features with several lines</a></li>
 <li><a class="reference internal" href="#editing">Editing</a></li>
+<li><a class="reference internal" href="#annotations-on-sequences">Annotations on sequences</a></li>
 <li><a class="reference internal" href="#output">Output</a></li>
 </ul>
 </li>
